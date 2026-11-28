@@ -256,7 +256,7 @@ const UPGRADES = {
               evo:{ name:'메가 드릴',   icon:'drillEvo', desc:'거대 드릴 6개, 벽에 튕길 때마다 충격파가 터진다' } },
   magnet:   { name:'자석',       icon:'magnet', desc: l => l===0 ? '보석 흡수 범위 증가, 자석 아이템이 더 자주 드롭' : '흡수 범위·자석 드롭 확률 증가, 자석으로 모은 경험치 보너스 (최대 +100%)',
               evo:{ name:'초강력 자석', icon:'magnetEvo', desc:'보석 흡수 범위 대폭 증가(+400%), 자석 경험치 +100%, 자석 드롭이 매우 잦아진다' } },
-  vampire:  { name:'뱀파이어 샷', icon:'vampire', desc: l => l===0 ? '빠른 흡혈 구체 여러 개 발사, 구체로 적을 처치하면 체력 5 회복' : '구체 +1개, 피해 증가, 쿨타임 감소',
+  vampire:  { name:'뱀파이어 샷', icon:'vampire', desc: l => l===0 ? '빠른 흡혈 구체 발사, 처치 시 체력 5 회복. 다른 스킬 3개 만렙 후에는 맞히기만 해도 2 회복' : '구체 +1개, 피해 증가, 쿨타임 감소',
               evo:{ name:'뱀파이어 오라', icon:'vampireEvo', desc:'흡혈 구체 발사를 유지하면서, 어두운 오라가 주위를 덮어 그림자 안의 적 체력을 직접 흡수해 자신의 체력으로 만든다' } },
   sonic:    { name:'음파',     map:2, icon:'sonic', desc: l => l===0 ? '일정 간격으로 음파를 일으켜 피해를 주고 밀어낸다' : '피해·발생 간격·밀어내기 향상',
               evo:{ name:'기절 음파',     icon:'sonicEvo', desc:'음파에 맞은 적이 0.5초간 경직된다' } },
@@ -454,6 +454,7 @@ function bossAI(e, dt) {
 
 const magnetShare = () => lvl('magnet') >= 7 ? 0.9 : 0.35 + 0.08 * lvl('magnet');
 const itemMul = () => lvl('magnet') >= 7 ? 0.35 : 1 - 0.1 * lvl('magnet');
+const SPITTER_MAX = 8;
 function director(dt) {
   spawnT -= dt;
   if (spawnT <= 0 && enemies.length < 450) {
@@ -468,6 +469,7 @@ function director(dt) {
       if (time > 150 && Math.random() < Math.min(0.30, 0.10 + (time - 150) / 1500)) type = 'wolf';
       if (time > 190 && Math.random() < Math.min(0.20, 0.08 + (time - 190) / 2500)) type = 'spitter';
       if (time > 280 && Math.random() < Math.min(0.25, 0.04 + (time - 280) / 1200)) type = 'reaper';
+      if (type === 'spitter' && enemies.reduce((n, e) => n + (e.type === 'spitter'), 0) >= SPITTER_MAX) type = 'zombie';   // 독 슬라임은 동시에 최대 8마리
       spawnEnemy(type);
     }
   }
@@ -573,7 +575,8 @@ function hurtPlayer(d) {
 }
 
 // ---------- 무기 ----------
-const VAMP_AURA_R = 190, VAMP_HEAL_ON_KILL = 5;
+const VAMP_AURA_R = 190, VAMP_HEAL_ON_KILL = 5, VAMP_HEAL_ON_HIT = 2;
+const vampHitHeal = () => WEAPON_KEYS.filter(k => k !== 'vampire' && k !== 'dmgup' && P.w[k] >= MAXLV).length >= 3;   // 다른 스킬 3개 만렙
 function vampHeal(v, show) {
   const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + v);
   if (show && P.hp > before) floaters.push({ x:P.x + rand(-14,14), y:P.y - 26, txt:'+' + Math.round(P.hp - before), t:0.6, heal:true });
@@ -1332,6 +1335,7 @@ function updateProjs(dt) {
         if (e.hp <= 0 || dist2(p, e) >= (p.r + e.r)**2) continue;
         damageEnemy(e, p.dmg, p.vx*0.04, p.vy*0.04); p.life = 0;
         if (e.hp <= 0) vampHeal(VAMP_HEAL_ON_KILL, true);
+        else if (vampHitHeal()) vampHeal(VAMP_HEAL_ON_HIT, true);
         break;
       }
     } else if (p.kind === 'kunai' || p.kind === 'bolt') {
@@ -1470,7 +1474,7 @@ function update(dt) {
       const dashing = e.boss ? bossAI(e, dt) : false;
       if (!dashing) {
         const slow = (lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1) * chill;
-        let tx = P.x, ty = P.y, stop = e.ranged && d < 260;
+        let tx = P.x, ty = P.y, stop = e.ranged && d < (e.keep || (e.keep = rand(180, 340)));
         if (hal) { const o = e.foe; if (o) { tx = o.x; ty = o.y; stop = dist2(e, o) < (e.r + o.r)**2; } else stop = true; }
         else if (!e.boss && M2.golems.length) {                 // 흙골렘이 적을 유인
           let bg = null, bd = Math.min(d * d * 1.4, 320*320);
@@ -1489,6 +1493,12 @@ function update(dt) {
       e.hitCd = 0.7;
       hurtPlayer(e.dmg);
     }
+  }
+  // 독 슬라임끼리는 몰려다니지 않고 흩어진다
+  const sl = enemies.filter(e => e.type === 'spitter');
+  for (let i = 0; i < sl.length; i++) for (let j = i + 1; j < sl.length; j++) {
+    const a = sl[i], b = sl[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 150) { const push = (150 - d) * dt * 0.9; a.x -= dx/d*push; a.y -= dy/d*push; b.x += dx/d*push; b.y += dy/d*push; }
   }
   // 적끼리 겹침 완화
   for (let i = 0; i < enemies.length; i++) {
@@ -1554,6 +1564,8 @@ function update(dt) {
   floaters = floaters.filter(f => f.t > 0);
   for (const p of particles) { p.t -= dt; if (p.vx) { p.x += p.vx*dt; p.y += p.vy*dt; } }
   particles = particles.filter(p => p.t > 0);
+  if (particles.length > 700) particles.splice(0, particles.length - 700);   // 효과가 너무 많으면 오래된 것부터 제거 (렉 방지)
+  if (floaters.length > 120) floaters.splice(0, floaters.length - 120);
 }
 
 // ---------- 그리기 ----------
@@ -2981,8 +2993,8 @@ const SKILL_STATS = {
   soccer:   l => [['공 수', l >= 7 ? 6 : l, '개'], ['피해', l >= 7 ? 90 : 15 + 6*l, 'dmg'], ['튕김 횟수', l >= 7 ? 15 : 3 + l, '회'], ['크기', l >= 7 ? 34 : 11 + 2.5*l, ''], ['쿨타임', l >= 7 ? 2.2 : 2.6 - 0.18*l, 'cd']],
   magnet:   l => l >= 7 ? [['보석 흡수 범위 증가', 400, '%'], ['자석 경험치 보너스', 100, '%'], ['드롭 중 자석 비율', 90, '%'], ['고기/자석 드롭 간격', 35, '%']]
                           : [['보석 흡수 범위 증가', 25*l, '%'], ['자석 경험치 보너스', Math.min(100, 15*l), '%'], ['드롭 중 자석 비율', 35 + 8*l, '%'], ['고기/자석 드롭 간격', 100 - 10*l, '%']],
-  vampire:  l => l >= 7 ? [['구체 수', 9, '개'], ['구체 피해', 40, 'dmg'], ['처치 시 회복', 5, ''], ['구체 쿨타임', 0.76, 'cd'], ['오라 반경', 190, ''], ['흡수 피해(0.4초마다)', 28, 'dmg'], ['흡수 체력 회복', 10, '%'], ['초당 최대 회복', 30, '']]
-                          : [['구체 수', 2 + l, '개'], ['피해', 12 + 4*l, 'dmg'], ['처치 시 회복', 5, ''], ['쿨타임', 1.6 - 0.12*l, 'cd']],
+  vampire:  l => l >= 7 ? [['구체 수', 9, '개'], ['구체 피해', 40, 'dmg'], ['처치 시 회복', 5, ''], ['명중 시 회복(타 3개 만렙)', 2, ''], ['구체 쿨타임', 0.76, 'cd'], ['오라 반경', 190, ''], ['흡수 피해(0.4초마다)', 28, 'dmg'], ['흡수 체력 회복', 10, '%'], ['초당 최대 회복', 30, '']]
+                          : [['구체 수', 2 + l, '개'], ['피해', 12 + 4*l, 'dmg'], ['처치 시 회복', 5, ''], ['명중 시 회복(타 스킬 3개 만렙 후)', 2, ''], ['쿨타임', 1.6 - 0.12*l, 'cd']],
   sonic:    l => [['피해', l >= 7 ? 110 : 16 + 9*l, 'dmg'], ['발생 간격', l >= 7 ? 1.2 : 2.4 - 0.18*l, 'cd'], ['범위(반경)', l >= 7 ? 320 : 190 + 10*l, ''], ['밀어내기', l >= 7 ? 800 : 350 + 60*l, ''], ['경직', l >= 7 ? '0.5초' : '없음']],
   fireball: l => l >= 7 ? [['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.6, 'cd']]
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
@@ -3084,8 +3096,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.1.0';
+const VERSION = '2.1.1';
 const CHANGELOG = [
+  { v:'2.1.1', date:'2026-11-28', items:[
+    '뱀파이어 샷: 다른 스킬 3개를 만렙 찍은 뒤에는 처치하지 않고 맞히기만 해도 체력 2 회복',
+    '독 슬라임: 동시 최대 8마리, 서로 흩어지고 사격 거리가 제각각',
+    '렉 완화: 화면 효과·피해 숫자 개수 제한',
+  ] },
   { v:'2.1.0', date:'2026-11-28', items:[
     '붉은 고원 스킬 12종으로 재정비: 음파, 파이어볼, 흙골렘, 전자기장, 전자포, 장풍, 빙결 오라, 독가스, 환각음파, 불꽃화살, 죽음의 저주, 중력탄',
     '붉은 고원에서는 닌자 스크롤이 "마도서"로 표시',
