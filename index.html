@@ -212,6 +212,7 @@ async function deleteAccount(pw) {
 }
 function logOut() { persist(); try { localStorage.removeItem(SESSION_KEY); } catch (e) {} loadSave(); }
 loadSave();
+function applyMapNames(m) { UPGRADES.scroll.name = m === 2 ? '마도서' : '닌자 스크롤'; UPGRADES.scroll.evo.name = m === 2 ? '대마도서' : '비전서'; }
 let MAPID = 1;   // 현재 플레이 맵: 1 초원, 2 붉은 고원
 const COMMON_SKILLS = ['boots', 'scroll', 'heart', 'clock', 'magnet', 'dmgup'];   // 두 맵 공통 보조 스킬
 const inMap = (k, m) => COMMON_SKILLS.includes(k) || (UPGRADES[k].map || 1) === m;
@@ -257,12 +258,30 @@ const UPGRADES = {
               evo:{ name:'초강력 자석', icon:'magnetEvo', desc:'보석 흡수 범위 대폭 증가(+400%), 자석 경험치 +100%, 자석 드롭이 매우 잦아진다' } },
   vampire:  { name:'뱀파이어 샷', icon:'vampire', desc: l => l===0 ? '빠른 흡혈 구체 여러 개 발사, 구체로 적을 처치하면 체력 5 회복' : '구체 +1개, 피해 증가, 쿨타임 감소',
               evo:{ name:'뱀파이어 오라', icon:'vampireEvo', desc:'흡혈 구체 발사를 유지하면서, 어두운 오라가 주위를 덮어 그림자 안의 적 체력을 직접 흡수해 자신의 체력으로 만든다' } },
-  sonic:    { name:'음파',       map:2, icon:'sonic', desc: l => l===0 ? '플레이어를 중심으로 음파를 일으켜 피해를 주고 밀어낸다' : '범위·피해 증가, 쿨타임 감소 (4레벨부터 2연속)',
-              evo:{ name:'공명 폭발',   icon:'sonicEvo', desc:'거대한 음파가 3번 연속으로 퍼지며 적을 크게 날려버린다' } },
-  fireball: { name:'파이어볼',   map:2, icon:'fireball', desc: l => l===0 ? '가까운 적에게 불덩이를 쏴 폭발시킨다' : '피해·폭발 범위 증가, 2레벨마다 +1개',
-              evo:{ name:'메테오 플레어', icon:'fireballEvo', desc:'거대한 불덩이 5개가 크게 폭발하고 불바다를 남긴다' } },
-  emfield:  { name:'전자기장',   map:2, icon:'emfield', desc: l => l===0 ? '플레이어에게서 번개 줄기가 뻗어 주변 적을 감전시킨다' : '줄기 +1개, 범위·피해 증가 (4레벨부터 연쇄)',
-              evo:{ name:'플라즈마 폭풍', icon:'emfieldEvo', desc:'번개 줄기 14개가 넓은 범위를 쉴 새 없이 휩쓸고 연쇄한다' } },
+  sonic:    { name:'음파',     map:2, icon:'sonic', desc: l => l===0 ? '일정 간격으로 음파를 일으켜 피해를 주고 밀어낸다' : '피해·발생 간격·밀어내기 향상',
+              evo:{ name:'기절 음파',     icon:'sonicEvo', desc:'음파에 맞은 적이 0.5초간 경직된다' } },
+  fireball: { name:'파이어볼', map:2, icon:'fireball', desc: l => l===0 ? '범위 피해를 주는 불덩이를 쏜다' : '피해·폭발 범위·쿨타임 향상',
+              evo:{ name:'인페르노 볼',   icon:'fireballEvo', desc:'거대한 불덩이를 땅에 던진다. 굴러가며 불길을 남기고 대량의 피해를 준다' } },
+  golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 주기적으로 소환한다. 체력이 있고 적을 유인한다' : '골렘 수·크기·피해·체력 증가, 소환 간격 감소',
+              evo:{ name:'대지 골렘',     icon:'golemEvo', desc:'거대한 대지 골렘이 영구히 유지되며 강력한 광범위 공격을 한다' } },
+  emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '여러 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
+              evo:{ name:'연쇄 전자기장', icon:'emfieldEvo', desc:'맞은 적과 인접한 적에게 번개가 연쇄하며 경직·피해를 준다' } },
+  railgun:  { name:'전자포',   map:2, icon:'railgun', desc: l => l===0 ? '적이 많은 방향으로 관통 레이저를 쏜다' : '굵기·피해·쿨타임 향상',
+              evo:{ name:'초전자포',      icon:'railgunEvo', desc:'8방향으로 거대한 레이저를 발사한다' } },
+  palm:     { name:'장풍',     map:2, icon:'palm', desc: l => l===0 ? '강하게 밀어내는 장풍을 쏜다' : '장풍 개수·밀어내기·피해·범위 향상',
+              evo:{ name:'토네이도',      icon:'palmEvo', desc:'적 사이를 돌아다니며 밀어내고 피해를 주는 거대한 회오리가 주기적으로 생긴다' } },
+  frost:    { name:'빙결 오라', map:2, icon:'frost', desc: l => l===0 ? '오라 안의 적이 점점 느려지고 3초 머물면 얼어붙는다' : '크기·피해·둔화율 증가',
+              evo:{ name:'블리자드',      icon:'frostEvo', desc:'빙결 오라에 더해 화면 전체에 피해·둔화를 주는 얼음폭풍' } },
+  poison:   { name:'독가스',   map:2, icon:'poison', desc: l => l===0 ? '주기적으로 독가스를 뿜어 적을 중독시킨다' : '범위·중독 피해·지속시간 증가',
+              evo:{ name:'독구름',        icon:'poisonEvo', desc:'거대한 독구름이 적을 지나다니며 중독시킨다' } },
+  halluc:   { name:'환각음파', map:2, icon:'halluc', desc: l => l===0 ? '음파에 닿은 적은 환각에 빠져 서로 공격한다' : '범위·환각 공격력·지속시간·쿨타임 향상',
+              evo:{ name:'마인드 위시',   icon:'hallucEvo', desc:'환각 상태의 적이 환각에 걸리지 않은 적을 공격한다' } },
+  firearrow:{ name:'불꽃화살', map:2, icon:'firearrow', desc: l => l===0 ? '불화살을 쏘고 착탄 지점에 불길을 남긴다' : '화살 수·불길 범위·피해·쿨타임 향상',
+              evo:{ name:'메테오',        icon:'meteor', desc:'하늘에서 수많은 운석이 떨어져 범위 피해를 주고 땅에 불을 붙인다' } },
+  curse:    { name:'죽음의 저주', map:2, icon:'curse', desc: l => l===0 ? '모든 적에게 지속 피해, 매초 1% 확률로 즉사' : '피해·즉사 확률 증가',
+              evo:{ name:'파멸의 손아귀', icon:'curseEvo', desc:'체력 100 이하의 적은 그림자 속 하얀 손에 끌려가 즉사한다' } },
+  gravity:  { name:'중력탄',   map:2, icon:'gravity', desc: l => l===0 ? '적을 끌어모으는 중력탄. 중심에 가까울수록 피해가 크다' : '중력탄 수·피해·쿨타임·범위 향상',
+              evo:{ name:'중력장',        icon:'gravityEvo', desc:'플레이어 주위 6곳에 중력장이 열려 적을 모으고 강력한 피해를 준다' } },
   dmgup:    { name:'공격력 강화', icon:'powerup', desc: l => l===0 ? '모든 공격력 +5% (레벨 제한 없음)' : '모든 공격력 +5% 추가', evo:null },
   soccer:   { name:'축구공',     icon:'ball', desc: l => l===0 ? '적들 사이를 튕겨 다니는 축구공을 찬다' : '레벨마다 공 +1개, 공 크기·튕기는 횟수·피해 증가',
               evo:{ name:'불꽃 슈팅',   icon:'ballEvo', desc:'불타는 거대 축구공 6개가 15번씩 튕기며 폭발한다' } },
@@ -281,7 +300,7 @@ const ENEMY_TYPES = {
   knight: { icon:'knight', hp:55,  speed:58,  dmg:14, r:17, size:38, gem:2 },
   wolf:   { icon:'wolf',   hp:40,  speed:135, dmg:16, r:15, size:34, gem:2 },
   spitter:{ icon:'spitter',hp:35,  speed:55,  dmg:10, r:15, size:36, gem:2, ranged:true },
-  reaper: { icon:'reaper', hp:140, speed:150, dmg:28, r:17, size:44, gem:4 },
+  reaper: { icon:'reaper', hp:70, speed:150, dmg:28, r:17, size:44, gem:4 },
   titan:  { icon:'titan',  hp:380, speed:42,  dmg:30, r:30, size:72, gem:10 },
 };
 const BOSSES = [
@@ -298,11 +317,11 @@ let cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN,
 function start() {
   P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, pending:0,
         w:Object.fromEntries(WEAPON_KEYS.map(k => [k, 0])),
-        cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
+        cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
         auraT:0, spikeT:0, freeze:0, freezeCd:12, revived:false };
   P.w[curChar().start] = 1; P.trail = []; P.trailT = 0;
   P.maxHp = calcMaxHp(); P.hp = P.maxHp; P.gold = 0; P.ended = false; P.extraRevive = upLv('revive') > 0;
-  enemies = []; gems = []; items = []; projs = []; pools = []; ebullets = []; floaters = []; particles = []; orbs = []; drones = []; minions = []; lasers = []; bolts = []; drillList = []; hazards = []; waves = []; arcs = [];
+  enemies = []; gems = []; items = []; projs = []; pools = []; ebullets = []; floaters = []; particles = []; orbs = []; drones = []; minions = []; lasers = []; bolts = []; drillList = []; hazards = []; waves = []; arcs = []; M2 = newM2(); applyMapNames(MAPID);
   cam = {x:0, y:0}; time = 0; kills = 0; spawnT = 0; bruteT = 60; titanT = 250; warlordT = 400; colossusT = 600; bossT = 180; bossN = 0; itemT = rand(30, 45); banner = 0;
   state = 'play';
 }
@@ -579,45 +598,376 @@ function updateVampAura(dt) {        // 최대 레벨: 그림자 안의 적 체�
   }
   if (drained > 0) vampHeal(Math.min(12, drained * 0.1), true);   // 흡수량의 10%, 0.4초마다 최대 12 (초당 30)
 }
+// ==================== 2번 맵 스킬 (tangtang맵2스킬기획서) ====================
+const newM2 = () => ({ golems:[], beams:[], clouds:[], tors:[], fields:[], meteors:[], rollers:[], graves:[], torT:0.5, curseT:1 });
+let M2 = newM2();
+const stunEnemy = (e, t) => { e.stun = Math.max(e.stun || 0, e.boss ? t * 0.25 : t); };
+const dot = (e, v) => { e.hp -= v * dmgMulNow(); };   // 지속 피해 (숫자 표시 없음)
+const ring = (x, y, r, c, t = 0.4) => particles.push({ x, y, ring:r, t, tmax:t, c });
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d; };
+const byDist = r => enemies.filter(e => e.hp > 0 && dist2(P, e) < r*r).sort((a, b) => dist2(P, a) - dist2(P, b));
+const onLine = (e, x, y, a, len, w) => { const dx = e.x - x, dy = e.y - y, along = dx*Math.cos(a) + dy*Math.sin(a); return along > 0 && along < len && Math.abs(-dx*Math.sin(a) + dy*Math.cos(a)) < w/2 + e.r; };
+
+// 1. 음파: 일정 간격 파동, 피해+넉백. MAX 기절 음파: 0.5초 경직
 function emitSonic() {
-  const lv = lvl('sonic'), evo = lv >= 7, max = evo ? 420 : 150 + 22*lv;
+  const lv = lvl('sonic'), evo = lv >= 7, max = evo ? 320 : 190 + 10*lv;
   if (!nearest(P, enemies, max + 80)) return false;
-  const n = evo ? 3 : lv >= 4 ? 2 : 1;
-  for (let i = 0; i < n; i++) waves.push({ r:14, t:-i*0.18, max, spd:evo ? 700 : 520, dmg:evo ? 90 : 14 + 6*lv, kb:evo ? 700 : 430, hit:new Set(), evo });
+  waves.push({ r:14, t:0, max, spd:evo ? 640 : 520, dmg:evo ? 110 : 16 + 9*lv, kb:evo ? 800 : 350 + 60*lv, stun:evo ? 0.5 : 0, hit:new Set(), evo });
   return true;
 }
 function updateWaves(dt) {
   for (const w of waves) {
-    w.t += dt; if (w.t < 0) continue;
-    w.r += w.spd * dt;
+    w.t += dt; w.r += w.spd * dt;
     for (const e of enemies) {
       if (e.hp <= 0 || w.hit.has(e)) continue;
       const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy) || 1;
-      if (d < w.r + e.r) { w.hit.add(e); damageEnemy(e, w.dmg, dx/d*w.kb, dy/d*w.kb); }
+      if (d < w.r + e.r) { w.hit.add(e); damageEnemy(e, w.dmg, dx/d*w.kb, dy/d*w.kb); if (w.stun) stunEnemy(e, w.stun); }
     }
   }
   waves = waves.filter(w => w.r < w.max);
 }
+// 2. 파이어볼: 범위 폭발. MAX 인페르노 볼: 땅에 던진 거대 불덩이가 굴러가며 불길 생성
 function fireFireball() {
-  const cands = enemies.filter(e => dist2(P, e) < 560*560).sort((a, b) => dist2(P, a) - dist2(P, b)); if (!cands.length) return false;
-  const lv = lvl('fireball'), evo = lv >= 7, n = evo ? 5 : 1 + Math.floor(lv / 2);
+  const t = nearest(P, enemies, 560); if (!t) return false;
+  const lv = lvl('fireball'), a = Math.atan2(t.y - P.y, t.x - P.x);
+  if (lv >= 7) M2.rollers.push({ x:P.x, y:P.y, a, fall:0.35, t:2.6, r:52, trail:0, hit:new Map() });
+  else projs.push({ kind:'fireball', x:P.x, y:P.y, vx:Math.cos(a)*430, vy:Math.sin(a)*430, a, r:10 + lv, dmg:35 + 18*lv, boom:55 + 12*lv, life:1.5 });
+  return true;
+}
+// 3. 흙골렘: 주기적으로 소환, 체력이 있고 적을 유인. MAX 대지 골렘: 영구 유지, 강력한 광역 공격
+const golemMax = lv => lv >= 7 ? 1 : 1 + Math.floor(lv / 2);
+function updateGolems(dt) {
+  const lv = lvl('golem'); if (!lv) { M2.golems = []; return; }
+  const evo = lv >= 7;
+  if (evo && !M2.golems.some(g => g.evo)) { M2.golems = [{ evo:true, x:P.x + 60, y:P.y, r:48, hp:1, maxHp:1, atk:0.5, face:1 }]; ring(P.x, P.y, 120, '#a16207'); }
+  P.cd.golem -= dt;
+  if (!evo && P.cd.golem <= 0 && M2.golems.length < golemMax(lv)) {
+    const a = rand(0, 6.28), g = { x:P.x + Math.cos(a)*80, y:P.y + Math.sin(a)*80, r:15 + 2*lv, hp:150 + 90*lv, maxHp:150 + 90*lv, atk:0.3, face:1 };
+    M2.golems.push(g); ring(g.x, g.y, g.r*2, '#a16207');
+    P.cd.golem = (8 - 0.7*lv) * cdMul();
+  }
+  for (const g of M2.golems) {
+    const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < 420*420);
+    const t = nearest(g, near, 600);
+    const tx = t ? t.x : P.x + 70, ty = t ? t.y : P.y, d = Math.hypot(tx - g.x, ty - g.y) || 1;
+    if (d > g.r + 8) { const v = g.evo ? 120 : 95; g.x += (tx - g.x)/d*v*dt; g.y += (ty - g.y)/d*v*dt; }
+    if (Math.hypot(g.x - P.x, g.y - P.y) > 520) { g.x = P.x + rand(-60,60); g.y = P.y + rand(-60,60); }
+    g.face = tx >= g.x ? 1 : -1; g.atk -= dt;
+    const reach = g.evo ? 170 : g.r + 26;
+    if (g.atk <= 0 && enemies.some(e => dist2(g, e) < (reach + e.r)**2)) {
+      g.atk = g.evo ? 1.1 : 0.8;
+      explode(g.x, g.y, g.evo ? 230 : g.r + 42, g.evo ? 180 : 14 + 9*lv, '#ca8a04');
+      if (g.evo) ring(g.x, g.y, 150, '#fde68a');
+    }
+    if (!g.evo) for (const e of enemies) if (!(e.hal > 0) && !(e.stun > 0) && dist2(g, e) < (g.r + e.r + 4)**2) g.hp -= e.dmg * dt * 1.4;
+  }
+  for (const g of M2.golems) if (g.hp <= 0) for (let i = 0; i < 14; i++) particles.push({ s:rand(3,7), x:g.x, y:g.y, vx:rand(-120,120), vy:rand(-120,120), t:0.5, c:['#78350f','#a16207','#57534e'][i % 3] });
+  M2.golems = M2.golems.filter(g => g.hp > 0);
+}
+// 4. 전자기장: 여러 방향의 번개 줄기, 경직+피해. MAX 연쇄 전자기장: 인접한 적에게 연쇄
+function castArcs() {
+  const lv = lvl('emfield'), evo = lv >= 7, n = evo ? 8 : 6, len = evo ? 340 : 130 + 28*lv, w = evo ? 30 : 7 + 3*lv, dmg = evo ? 70 : 14 + 7*lv;
+  if (!nearest(P, enemies, len + 60)) return false;
+  const off = rand(0, 6.28), hit = new Set();
   for (let i = 0; i < n; i++) {
-    const t = cands[i % cands.length], a = Math.atan2(t.y - P.y, t.x - P.x) + (i >= cands.length ? rand(-0.4, 0.4) : 0);
-    projs.push({ kind:'fireball', x:P.x, y:P.y, vx:Math.cos(a)*430, vy:Math.sin(a)*430, a, r:evo ? 22 : 9 + lv, dmg:evo ? 150 : 30 + 12*lv, boom:evo ? 130 : 50 + 8*lv, evo, life:1.5 });
+    const a = off + i * Math.PI * 2 / n;
+    arcs.push({ from:null, x1:P.x + Math.cos(a)*len, y1:P.y + Math.sin(a)*len, t:0.18, evo, w });
+    for (const e of enemies) if (e.hp > 0 && !hit.has(e) && onLine(e, P.x, P.y, a, len, w)) { hit.add(e); damageEnemy(e, dmg, 0, 0); stunEnemy(e, 0.3); }
+  }
+  if (evo) {
+    const queue = [...hit];
+    for (let q = 0; q < queue.length && hit.size < 80; q++) {
+      const e = queue[q];
+      for (const o of enemies) if (o.hp > 0 && !hit.has(o) && dist2(e, o) < 110*110 && hit.size < 80) {
+        hit.add(o); queue.push(o); damageEnemy(o, dmg * 0.7, 0, 0); stunEnemy(o, 0.3);
+        arcs.push({ from:{ x:e.x, y:e.y }, x1:o.x, y1:o.y, t:0.18, evo, w:8 });
+      }
+    }
   }
   return true;
 }
-function castArcs() {
-  const lv = lvl('emfield'), evo = lv >= 7, n = evo ? 14 : 2 + lv, range = evo ? 360 : 160 + 20*lv, dmg = evo ? 55 : 12 + 5*lv;
-  const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < (range + e.r)**2).sort((a, b) => dist2(P, a) - dist2(P, b));
-  if (!near.length) return false;
-  const used = new Set();
-  for (const e of near.slice(0, n)) { used.add(e); damageEnemy(e, dmg, 0, 0); arcs.push({ from:null, x1:e.x, y1:e.y, t:0.16, evo }); }
-  if (lv >= 4) for (const e of [...used]) {        // 연쇄: 가까운 다른 적에게 60% 피해
-    const nx = near.find(q => !used.has(q) && q.hp > 0 && dist2(e, q) < 130*130);
-    if (nx) { used.add(nx); damageEnemy(nx, dmg * 0.6, 0, 0); arcs.push({ from:{ x:e.x, y:e.y }, x1:nx.x, y1:nx.y, t:0.16, evo }); }
+// 5. 전자포: 적이 가장 많은 방향으로 관통 빔. MAX 초전자포: 8방향 거대 레이저
+function fireRail() {
+  const cands = enemies.filter(e => dist2(P, e) < 700*700); if (!cands.length) return false;
+  const lv = lvl('railgun'), evo = lv >= 7;
+  if (evo) { for (let i = 0; i < 8; i++) M2.beams.push({ a:i * Math.PI / 4, w:70, dmg:240, len:1100, t:0.8, tmax:0.8, hit:new Set(), evo }); return true; }
+  let best = 0, bestN = -1;
+  for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, c = cands.filter(e => Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), a)) < 0.22).length; if (c > bestN) { bestN = c; best = a; } }
+  M2.beams.push({ a:best, w:12 + 5*lv, dmg:40 + 22*lv, len:900, t:0.3, tmax:0.3, hit:new Set() });
+  return true;
+}
+function updateBeams(dt) {
+  for (const b of M2.beams) {
+    const k = Math.sin(Math.PI * (1 - b.t / b.tmax)), w = b.w * (b.evo ? Math.max(0.08, k) : 1);   // 얇게 → 굵게 → 얇게
+    b.cur = w;
+    for (const e of enemies) if (e.hp > 0 && !b.hit.has(e) && onLine(e, P.x, P.y, b.a, b.len, Math.max(w, b.w*0.5))) { b.hit.add(e); damageEnemy(e, b.dmg, Math.cos(b.a)*80, Math.sin(b.a)*80); }
+    b.t -= dt;
+  }
+  M2.beams = M2.beams.filter(b => b.t > 0);
+}
+// 6. 장풍: 강한 넉백. MAX 토네이도: 적 사이를 돌아다니는 거대 회오리 (주기적으로 재생성)
+function firePalm() {
+  const c = byDist(520); if (!c.length) return false;
+  const lv = lvl('palm'), n = 1 + Math.floor(lv / 2), base = Math.atan2(c[0].y - P.y, c[0].x - P.x);
+  for (let i = 0; i < n; i++) {
+    const a = base + (i - (n - 1)/2) * 0.42;
+    projs.push({ kind:'palm', x:P.x, y:P.y, vx:Math.cos(a)*430, vy:Math.sin(a)*430, a, r:24 + 5*lv, dmg:20 + 10*lv, kb:520 + 80*lv, life:0.8, hit:new Set() });
   }
   return true;
+}
+function updateTornado(dt) {
+  if (lvl('palm') < 7) { M2.tors = []; return; }
+  M2.torT -= dt;
+  if (M2.torT <= 0 && !M2.tors.length) { M2.tors.push({ x:P.x, y:P.y, r:95, t:7, tick:0, tg:null }); M2.torT = 9; }
+  for (const o of M2.tors) {
+    o.t -= dt; o.tick -= dt;
+    if (!o.tg || o.tg.hp <= 0 || dist2(o, o.tg) < 40*40) { const c = enemies.filter(e => e.hp > 0 && dist2(P, e) < 480*480); o.tg = c.length ? c[Math.floor(Math.random()*c.length)] : null; }
+    const tx = o.tg ? o.tg.x : P.x, ty = o.tg ? o.tg.y : P.y, d = Math.hypot(tx - o.x, ty - o.y) || 1;
+    o.x += (tx - o.x)/d*190*dt; o.y += (ty - o.y)/d*190*dt;
+    if (o.tick <= 0) { o.tick = 0.25; for (const e of enemies) { const dx = e.x - o.x, dy = e.y - o.y, dd = Math.hypot(dx, dy) || 1; if (dd < o.r + e.r) damageEnemy(e, 55, (dx - dy)/dd*240, (dy + dx)/dd*240); } }
+  }
+  M2.tors = M2.tors.filter(o => o.t > 0);
+}
+// 7. 빙결 오라: 서서히 둔화, 3초 머물면 빙결. MAX 블리자드: 화면 전체 얼음폭풍
+const frostR = () => lvl('frost') >= 7 ? 250 : 90 + 20*lvl('frost');
+function updateFrost(dt) {
+  const lv = lvl('frost'); if (!lv) return;
+  const evo = lv >= 7, R = frostR(), maxSlow = evo ? 0.75 : 0.3 + 0.06*lv;
+  P.frostTick = (P.frostTick || 0) - dt; const tick = P.frostTick <= 0; if (tick) P.frostTick = 0.5;
+  for (const e of enemies) {
+    const inside = dist2(P, e) < (R + e.r)**2;
+    if (inside) {
+      e.cold = (e.cold || 0) + dt;
+      e.chill = Math.max(e.chill || 0, maxSlow * Math.min(1, 0.25 + e.cold / 3) * (e.boss ? 0.4 : 1));
+      if (e.cold >= 3 && !e.boss) { e.ice = 2.5; e.cold = 0; }
+      if (tick) dot(e, evo ? 40 : 4 + 3*lv);
+    } else e.cold = Math.max(0, (e.cold || 0) - dt);
+    if (evo && Math.abs(e.x - P.x) < W/2 + 40 && Math.abs(e.y - P.y) < H/2 + 40) { e.chill = Math.max(e.chill || 0, e.boss ? 0.15 : 0.35); if (tick) dot(e, 25); }
+  }
+}
+// 8. 독가스: 주기적으로 방출해 중독. MAX 독구름: 이동하는 거대 독구름
+function poisonEnemy(e, dps, dur) { e.psn = Math.max(e.psn || 0, dur); e.pdps = Math.max(e.pdps || 0, dps); }
+function emitPoison() {
+  const lv = lvl('poison');
+  if (lv >= 7) {
+    for (let i = 0; i < 2; i++) { const a = rand(0, 6.28); M2.clouds.push({ x:P.x + Math.cos(a)*100, y:P.y + Math.sin(a)*100, r:160, t:7, vx:0, vy:0 }); }
+    return true;
+  }
+  const R = 120 + 20*lv; if (!nearest(P, enemies, R + 60)) return false;
+  for (const e of enemies) if (dist2(P, e) < (R + e.r)**2) poisonEnemy(e, 8 + 6*lv, 3 + 0.5*lv);
+  M2.clouds.push({ x:P.x, y:P.y, r:R, t:0.9, burst:true });
+  return true;
+}
+function updateClouds(dt) {
+  for (const c of M2.clouds) {
+    c.t -= dt; if (c.burst) continue;
+    const n = nearest(c, enemies, 700);
+    if (n) { const d = Math.hypot(n.x - c.x, n.y - c.y) || 1; c.x += (n.x - c.x)/d*75*dt; c.y += (n.y - c.y)/d*75*dt; }
+    for (const e of enemies) if (dist2(c, e) < (c.r + e.r)**2) poisonEnemy(e, 60, 5);
+  }
+  M2.clouds = M2.clouds.filter(c => c.t > 0);
+}
+// 9. 환각음파: 환각에 빠진 적끼리 서로 공격. MAX 마인드 위시: 환각 적이 정상 적을 공격
+function emitHalluc() {
+  const lv = lvl('halluc'), evo = lv >= 7, R = evo ? 420 : 150 + 35*lv;
+  const list = enemies.filter(e => !e.boss && dist2(P, e) < (R + e.r)**2); if (!list.length) return false;
+  for (const e of list) {
+    if (evo && Math.random() < 0.5) continue;   // 마인드 위시: 공격 대상(정상 적)이 남도록 절반만
+    e.hal = evo ? 8 : 5 + 0.5*(lv - 1); e.mind = evo; e.halPow = evo ? 2 : 1 + 0.15*(lv - 1); e.foe = null;
+  }
+  ring(P.x, P.y, R, '#f0abfc', 0.6);
+  return true;
+}
+// 10. 불꽃화살: 착탄 지점에 불길. MAX 메테오: 하늘에서 수많은 운석
+function fireArrow() {
+  const c = byDist(560); if (!c.length) return false;
+  const lv = lvl('firearrow'), n = 1 + Math.floor(lv / 2);
+  for (let i = 0; i < n; i++) {
+    const t = c[i % c.length], a = Math.atan2(t.y - P.y, t.x - P.x) + (i >= c.length ? rand(-0.35, 0.35) : 0);
+    projs.push({ kind:'farrow', x:P.x, y:P.y, vx:Math.cos(a)*620, vy:Math.sin(a)*620, a, r:8, dmg:20 + 10*lv, fireR:34 + 7*lv, fireD:6 + 4*lv, life:0.9 });
+  }
+  return true;
+}
+function callMeteors() {
+  const c = enemies.filter(e => Math.abs(e.x - P.x) < W/2 && Math.abs(e.y - P.y) < H/2); if (!c.length) return false;
+  for (let i = 0; i < 12; i++) { const t = c[Math.floor(Math.random()*c.length)]; M2.meteors.push({ x:t.x + rand(-50,50), y:t.y + rand(-50,50), t:0.7 + i*0.09, tmax:0.7 }); }
+  return true;
+}
+function updateMeteors(dt) {
+  for (const m of M2.meteors) {
+    m.t -= dt;
+    if (m.t <= 0) { explode(m.x, m.y, 105, 150, '#f97316'); pools.push({ x:m.x, y:m.y, r:70, t:3, tick:0, dmg:30 });
+      for (let i = 0; i < 8; i++) particles.push({ s:rand(3,7), x:m.x, y:m.y, vx:rand(-220,220), vy:rand(-220,220), t:0.4, c:['#ef4444','#fb923c','#fde047'][i % 3] }); }
+  }
+  M2.meteors = M2.meteors.filter(m => m.t > 0);
+}
+function updateRollers(dt) {
+  for (const r of M2.rollers) {
+    if (r.fall > 0) { r.fall -= dt; r.x += Math.cos(r.a)*260*dt; r.y += Math.sin(r.a)*260*dt; if (r.fall <= 0) explode(r.x, r.y, 120, 160, '#f97316'); continue; }
+    r.t -= dt; r.x += Math.cos(r.a)*230*dt; r.y += Math.sin(r.a)*230*dt;
+    r.trail -= dt; if (r.trail <= 0) { r.trail = 0.18; pools.push({ x:r.x, y:r.y, r:55, t:2.5, tick:0, dmg:35 }); }
+    for (const e of enemies) if (e.hp > 0 && dist2(r, e) < (r.r + e.r)**2 && time - (r.hit.get(e) || -9) > 0.4) { r.hit.set(e, time); damageEnemy(e, 220, Math.cos(r.a)*200, Math.sin(r.a)*200); }
+    for (let i = 0; i < 4; i++) particles.push({ s:rand(3,8), x:r.x + rand(-30,30), y:r.y + rand(-30,30), vx:rand(-60,60), vy:rand(-120,10), t:0.35, c:['#ef4444','#fb923c','#fde047'][i % 3] });
+  }
+  M2.rollers = M2.rollers.filter(r => r.t > 0);
+}
+// 11. 죽음의 저주: 모든 적에게 지속 피해 + 확률 즉사. MAX 파멸의 손아귀: 체력 100 이하는 즉사
+const curseChance = lv => 0.01 + 0.003 * (Math.min(lv, 7) - 1);
+function doom(e) {
+  if (M2.graves.length < 40) M2.graves.push({ x:e.x, y:e.y, icon:e.icon, size:e.size, t:0.8 });
+  e.hp = 0;
+}
+function updateCurse(dt) {
+  const lv = lvl('curse'); if (!lv) return;
+  const evo = lv >= 7;
+  M2.curseT -= dt;
+  if (M2.curseT <= 0) {
+    M2.curseT = 1;
+    for (const e of enemies) {
+      if (e.hp <= 0) continue;
+      dot(e, evo ? 40 : 3 + 3*lv);
+      if (!e.boss && e.hp > 0 && Math.random() < curseChance(lv)) doom(e);
+    }
+  }
+  if (evo) for (const e of enemies) if (!e.boss && e.hp > 0 && e.hp <= 100) doom(e);
+}
+// 12. 중력탄: 적을 끌어모으고 중심일수록 큰 피해. MAX 중력장: 주위 6곳에 중력장
+function fireGravity() {
+  const c = enemies.filter(e => dist2(P, e) < 480*480); if (!c.length) return false;
+  const lv = lvl('gravity'), n = 1 + Math.floor(lv / 3);
+  for (let i = 0; i < n; i++) { const t = c[Math.floor(Math.random()*c.length)]; M2.fields.push({ x:t.x, y:t.y, r:90 + 13*lv, dmg:4 + 3*lv, t:2.6, delay:0.35, tick:0, sx:P.x, sy:P.y }); }
+  return true;
+}
+function pullAndHurt(f, dt, pull) {
+  f.tick -= dt; const hurt = f.tick <= 0; if (hurt) f.tick = 0.25;
+  for (const e of enemies) {
+    const dx = f.x - e.x, dy = f.y - e.y, d = Math.hypot(dx, dy) || 1;
+    if (e.hp <= 0 || d > f.r + e.r) continue;
+    const mv = Math.min(d, pull * dt * (e.boss ? 0.1 : 1)); e.x += dx/d*mv; e.y += dy/d*mv;
+    if (hurt) dot(e, f.dmg * (1 + 2 * Math.max(0, 1 - d / f.r)));
+  }
+}
+function updateFields(dt) {
+  for (const f of M2.fields) { if (f.delay > 0) { f.delay -= dt; continue; } f.t -= dt; pullAndHurt(f, dt, 130); }
+  M2.fields = M2.fields.filter(f => f.t > 0);
+  if (lvl('gravity') >= 7) {
+    P.gfields = P.gfields || Array.from({ length:6 }, () => ({ r:105, dmg:30, tick:0 }));
+    P.gfields.forEach((f, i) => { const a = time*0.5 + i*Math.PI/3; f.x = P.x + Math.cos(a)*220; f.y = P.y + Math.sin(a)*220; pullAndHurt(f, dt, 170); });
+  } else P.gfields = null;
+}
+// 상태 이상 (경직/빙결/중독/환각)
+function updateStatus(dt) {
+  for (const e of enemies) {
+    if (e.stun > 0) e.stun -= dt;
+    if (e.ice > 0) e.ice -= dt;
+    if (e.chill > 0) e.chill = Math.max(0, e.chill - dt * 0.8);
+    if (e.psn > 0) {
+      e.psn -= dt; e.ptick = (e.ptick || 0) - dt;
+      if (e.ptick <= 0) { e.ptick = 0.5; dot(e, e.pdps * 0.5); }
+      if (e.psn <= 0) e.pdps = 0;
+    }
+    if (e.hal > 0) {
+      e.hal -= dt; e.foeT = (e.foeT || 0) - dt;
+      if (!e.foe || e.foe.hp <= 0 || e.foeT <= 0) { e.foeT = 0.4; e.foe = nearest(e, enemies.filter(o => o !== e && o.hp > 0 && (e.mind ? !(o.hal > 0) : o.hal > 0)), 420); }
+      e.halHit = (e.halHit || 0) - dt;
+      const o = e.foe;
+      if (o && e.halHit <= 0 && !(e.stun > 0) && !(e.ice > 0) && dist2(e, o) < (e.r + o.r + 8)**2) {
+        e.halHit = 0.5; o.hp -= e.maxHp / 6 * e.halPow; o.flash = 0.1;     // 약 3초면 서로 쓰러뜨리는 공격력
+        particles.push({ x:o.x, y:o.y, vx:rand(-80,80), vy:rand(-80,80), t:0.25, c:'#f0abfc' });
+      }
+    }
+  }
+}
+function updateMap2(dt, cm) {
+  const cast = (k, fn, cd) => { if (!lvl(k)) return; P.cd[k] -= dt; if (P.cd[k] <= 0 && fn()) P.cd[k] = cd(lvl(k)) * cm; };
+  cast('sonic',     emitSonic,    l => l >= 7 ? 1.2 : 2.4 - 0.18*l);
+  cast('fireball',  fireFireball, l => l >= 7 ? 2.6 : 1.8 - 0.15*l);
+  cast('emfield',   castArcs,     l => l >= 7 ? 0.8 : 1.0);
+  cast('railgun',   fireRail,     l => l >= 7 ? 3.0 : 3.2 - 0.25*l);
+  if (lvl('palm') && lvl('palm') < 7) cast('palm', firePalm, l => 1.7 - 0.09*l);
+  cast('poison',    emitPoison,   l => l >= 7 ? 5 : 4 - 0.3*l);
+  cast('halluc',    emitHalluc,   l => l >= 7 ? 7 : 9.5 - 0.6*l);
+  if (lvl('firearrow')) { if (lvl('firearrow') >= 7) cast('firearrow', callMeteors, () => 2.4); else cast('firearrow', fireArrow, l => 1.5 - 0.1*l); }
+  if (lvl('gravity') && lvl('gravity') < 7) cast('gravity', fireGravity, l => 5 - 0.35*l);
+  updateWaves(dt); updateGolems(dt); updateBeams(dt); updateTornado(dt); updateFrost(dt); updateClouds(dt);
+  updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateStatus(dt);
+  for (const a of arcs) a.t -= dt; arcs = arcs.filter(a => a.t > 0);
+  for (const g of M2.graves) g.t -= dt; M2.graves = M2.graves.filter(g => g.t > 0);
+}
+// ---------- 2번 맵 그리기 ----------
+function drawField(x, y, r, alpha) {
+  const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+  g.addColorStop(0, 'rgba(10,0,30,' + 0.85*alpha + ')'); g.addColorStop(0.5, 'rgba(76,29,149,' + 0.45*alpha + ')'); g.addColorStop(1, 'rgba(139,92,246,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(196,181,253,' + 0.7*alpha + ')'; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) { const a = time*5 + i*2.1; ctx.beginPath(); ctx.arc(x, y, r*(0.3 + 0.2*i), a, a + 2); ctx.stroke(); }
+}
+function drawMap2Ground() {
+  if (lvl('frost')) {
+    const R = frostR();
+    const g = ctx.createRadialGradient(P.x, P.y, 10, P.x, P.y, R);
+    g.addColorStop(0, 'rgba(186,230,253,.08)'); g.addColorStop(1, 'rgba(56,189,248,.38)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(P.x, P.y, R, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.arc(P.x, P.y, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const c of M2.clouds) {
+    const a = c.burst ? c.t / 0.9 : Math.min(1, c.t);
+    ctx.fillStyle = 'rgba(101,163,13,' + 0.28*a + ')';
+    for (let i = 0; i < 7; i++) { const an = i*0.9 + time*(c.burst ? 0 : 0.7), rr = i ? c.r*0.55 : 0; ctx.beginPath(); ctx.arc(c.x + Math.cos(an)*rr, c.y + Math.sin(an)*rr, c.r*0.5, 0, 7); ctx.fill(); }
+  }
+  for (const f of M2.fields) if (f.delay <= 0) drawField(f.x, f.y, f.r, Math.min(1, f.t*2));
+  if (P.gfields) for (const f of P.gfields) drawField(f.x, f.y, f.r, 1);
+  for (const m of M2.meteors) if (m.t < m.tmax) { const k = 1 - m.t / m.tmax; ctx.fillStyle = 'rgba(0,0,0,' + (0.15 + 0.3*k) + ')'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 20 + 40*k, 10 + 20*k, 0, 0, 7); ctx.fill(); }
+  for (const g of M2.graves) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.85, g.t*1.8) + ')'; ctx.beginPath(); ctx.ellipse(g.x, g.y + g.size*0.35, g.size*0.8, g.size*0.32, 0, 0, 7); ctx.fill(); }
+}
+function drawStatus(e) {
+  if (e.ice > 0) { ctx.fillStyle = 'rgba(147,220,255,.55)'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(e.x - e.size*0.45, e.y - e.size*0.5, e.size*0.9, e.size, 6); ctx.fill(); ctx.stroke(); }
+  else if (e.chill > 0.05) { ctx.fillStyle = 'rgba(125,211,252,' + Math.min(0.45, e.chill*0.6) + ')'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill(); }
+  if (e.psn > 0) { ctx.fillStyle = '#84cc16'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(e.x + Math.sin(time*5 + i*2 + e.x)*e.r*0.7, e.y - ((time*30 + i*11) % 22), 3, 0, 7); ctx.fill(); } }
+  if (e.stun > 0 && !(e.ice > 0)) { ctx.fillStyle = '#fde047'; for (let i = 0; i < 3; i++) { const a = time*8 + i*2.1; ctx.beginPath(); ctx.arc(e.x + Math.cos(a)*e.r*0.8, e.y - e.size*0.5 + Math.sin(a)*4, 3, 0, 7); ctx.fill(); } }
+  if (e.hal > 0) { ctx.strokeStyle = e.mind ? '#c084fc' : '#f0abfc'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const a = i*0.6 + time*7, r = i*0.55; const x = e.x + Math.cos(a)*r, y = e.y - e.size*0.62 + Math.sin(a)*r*0.6; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+}
+function drawMap2Top() {
+  for (const g of M2.golems) {
+    shadow(g.x, g.y + g.r, g.r);
+    if (g.evo) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 18; }
+    icon(g.evo ? 'golemEvo' : 'golem', g.x, g.y + Math.sin(time*5 + g.x*.1)*2, g.r*2.5, g.face < 0); ctx.shadowBlur = 0;
+    if (!g.evo) bar(g.x - g.r, g.y - g.r - 10, g.r*2, 4, g.hp / g.maxHp, '#d97706');
+  }
+  for (const g of M2.graves) {   // 그림자 속 하얀 손아귀
+    const k = 1 - g.t / 0.8, y = g.y + g.size*0.35;
+    ctx.save(); ctx.beginPath(); ctx.rect(g.x - g.size, g.y - g.size*1.5, g.size*2, g.size*1.85); ctx.clip();
+    ctx.globalAlpha = 1 - k*0.6; icon(g.icon, g.x, g.y + k*g.size, g.size); ctx.globalAlpha = 1;
+    const up = Math.sin(Math.PI * Math.min(1, k*1.1)) * g.size*0.8;
+    ctx.strokeStyle = '#f8fafc'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(4, g.size*0.13);
+    ctx.beginPath(); ctx.moveTo(g.x, y + 6); ctx.lineTo(g.x, y - up); ctx.stroke();
+    ctx.lineWidth = Math.max(2.5, g.size*0.07);
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(g.x, y - up); ctx.quadraticCurveTo(g.x + i*g.size*0.2, y - up - g.size*0.22, g.x + i*g.size*0.13, y - up - g.size*0.36 + Math.abs(i)*3); ctx.stroke(); }
+    ctx.restore();
+  }
+  for (const o of M2.tors) {
+    for (let i = 0; i < 9; i++) { const k = i / 8, rx = o.r*(0.25 + 0.75*k), y = o.y + o.r*0.6 - k*o.r*1.7;
+      ctx.strokeStyle = 'rgba(203,213,225,' + (0.85 - k*0.35) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(o.x + Math.sin(time*12 + i)*8, y, rx, rx*0.22, 0, time*14 + i, time*14 + i + 4.6); ctx.stroke(); }
+  }
+  for (const r of M2.rollers) {
+    const h = r.fall > 0 ? Math.sin(Math.PI * (r.fall / 0.35)) * 90 : 0;
+    shadow(r.x, r.y + r.r, r.r);
+    ctx.save(); ctx.translate(r.x, r.y - h); ctx.rotate(time*9); ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 30;
+    ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.arc(0, 0, r.r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(8, -6, r.r*0.65, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(14, -10, r.r*0.3, 0, 7); ctx.fill(); ctx.restore();
+  }
+  for (const m of M2.meteors) if (m.t < m.tmax) {
+    const k = m.t / m.tmax, x = m.x + k*180, y = m.y - k*420;
+    ctx.strokeStyle = 'rgba(249,115,22,.7)'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 45, y - 105); ctx.stroke();
+    icon('meteor', x, y, 54);
+  }
+  for (const b of M2.beams) {
+    const x1 = P.x + Math.cos(b.a)*b.len, y1 = P.y + Math.sin(b.a)*b.len, w = b.cur || 2;
+    ctx.lineCap = 'round'; ctx.shadowColor = b.evo ? '#a855f7' : '#22d3ee'; ctx.shadowBlur = 22;
+    ctx.strokeStyle = b.evo ? '#7c3aed' : '#06b6d4'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#ecfeff'; ctx.lineWidth = Math.max(1, w*0.4); ctx.stroke();
+  }
 }
 function fireKunai() {
   const t = nearest(P, enemies, 600); if (!t) return false;
@@ -625,12 +975,12 @@ function fireKunai() {
   if (lv >= 7) {
     for (let i = 0; i < 12; i++) {
       const a = base + i * Math.PI * 2 / 12;
-      projs.push({ kind:'kunai', x:P.x, y:P.y, vx:Math.cos(a)*780, vy:Math.sin(a)*780, a, dmg:100, evo:true, life:1.1, pierce:5, hit:new Set(), r:9 });
+      projs.push({ kind:'kunai', x:P.x, y:P.y, vx:Math.cos(a)*780, vy:Math.sin(a)*780, a, dmg:300, evo:true, life:1.1, pierce:5, hit:new Set(), r:9 });
     }
   } else {
     for (let i = 0; i < lv; i++) {
       const a = base + (i - (lv-1)/2) * 0.14;
-      projs.push({ kind:'kunai', x:P.x, y:P.y, vx:Math.cos(a)*740, vy:Math.sin(a)*740, a, dmg:18 + lv*6, life:1.0, pierce:lv >= 5 ? 2 : lv >= 2 ? 1 : 0, hit:new Set(), r:7 });
+      projs.push({ kind:'kunai', x:P.x, y:P.y, vx:Math.cos(a)*740, vy:Math.sin(a)*740, a, dmg:54 + lv*18, life:1.0, pierce:lv >= 5 ? 2 : lv >= 2 ? 1 : 0, hit:new Set(), r:7 });
     }
   }
   return true;
@@ -892,11 +1242,7 @@ function updateWeapons(dt) {
   if (lvl('brick'))     { P.cd.brick -= dt;     if (P.cd.brick <= 0 && throwBricks())      P.cd.brick = (lvl('brick') >= 7 ? 2.0 : 2.8 - 0.22*lvl('brick')) * cm; }
   if (lvl('laser'))     { P.cd.laser -= dt;     if (P.cd.laser <= 0 && fireLaser())        P.cd.laser = (lvl('laser') >= 7 ? 5 : 3.4 - 0.22*lvl('laser')) * cm; }
   updateDrills(dt);
-  if (lvl('sonic'))    { P.cd.sonic -= dt;    if (P.cd.sonic <= 0 && emitSonic())       P.cd.sonic = (lvl('sonic') >= 7 ? 1.4 : 2.2 - 0.12*lvl('sonic')) * cm; }
-  if (lvl('fireball')) { P.cd.fireball -= dt; if (P.cd.fireball <= 0 && fireFireball()) P.cd.fireball = (lvl('fireball') >= 7 ? 1.0 : 1.4 - 0.08*lvl('fireball')) * cm; }
-  if (lvl('emfield'))  { P.cd.emfield -= dt;  if (P.cd.emfield <= 0 && castArcs())      P.cd.emfield = (lvl('emfield') >= 7 ? 0.3 : 0.7 - 0.04*lvl('emfield')) * cm; }
-  updateWaves(dt);
-  for (const a of arcs) a.t -= dt; arcs = arcs.filter(a => a.t > 0);
+  updateMap2(dt, cm);
   if (lvl('vampire') >= 7) updateVampAura(dt);
   if (lvl('vampire')) { P.cd.vampire -= dt; if (P.cd.vampire <= 0 && fireVampire()) P.cd.vampire = (1.6 - 0.12*lvl('vampire')) * cm; }
   if (lvl('soccer'))    { P.cd.soccer -= dt;    if (P.cd.soccer <= 0 && kickBall())        P.cd.soccer = (lvl('soccer') >= 7 ? 2.2 : 2.6 - 0.18*lvl('soccer')) * cm; }
@@ -965,12 +1311,19 @@ function updateWeapons(dt) {
 
 function updateProjs(dt) {
   for (const p of projs) {
-    if (p.kind === 'fireball') {
+    if (p.kind === 'palm') {
+      p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
+      for (const e of enemies) if (e.hp > 0 && !p.hit.has(e) && dist2(p, e) < (p.r + e.r)**2) { p.hit.add(e); damageEnemy(e, p.dmg, Math.cos(p.a)*p.kb, Math.sin(p.a)*p.kb); }
+    } else if (p.kind === 'farrow') {
+      p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
+      particles.push({ s:rand(2,4), x:p.x, y:p.y, vx:rand(-30,30), vy:rand(-30,30), t:0.2, c:'#fb923c' });
+      const hit = enemies.find(e => e.hp > 0 && dist2(p, e) < (p.r + e.r)**2);
+      if (hit || p.life <= 0) { if (hit) damageEnemy(hit, p.dmg, p.vx*0.08, p.vy*0.08); p.life = 0; pools.push({ x:p.x, y:p.y, r:p.fireR, t:2.5, tick:0, dmg:p.fireD }); }
+    } else if (p.kind === 'fireball') {
       p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
       for (let i = 0; i < (p.evo ? 4 : 2); i++) particles.push({ s:rand(2, p.evo ? 7 : 4.5), x:p.x + rand(-5,5), y:p.y + rand(-5,5), vx:-p.vx*0.25 + rand(-50,50), vy:-p.vy*0.25 + rand(-50,50), t:0.25, c:['#ef4444','#fb923c','#fde047'][Math.floor(Math.random()*3)] });
       if (p.life <= 0 || enemies.some(e => e.hp > 0 && dist2(p, e) < (p.r + e.r)**2)) {
         p.life = 0; explode(p.x, p.y, p.boom, p.dmg, '#fb923c');
-        if (p.evo) pools.push({ x:p.x, y:p.y, r:90, t:2, tick:0, dmg:30 });
       }
     } else if (p.kind === 'vamp') {
       p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
@@ -1112,16 +1465,27 @@ function update(dt) {
   for (const e of enemies) {
     const d = Math.hypot(P.x - e.x, P.y - e.y) || 1;
     e.flash -= dt; e.hitCd -= dt;
-    if (!frozen) {
+    const held = e.stun > 0 || e.ice > 0, hal = e.hal > 0 && !e.boss, chill = 1 - (e.chill || 0);
+    if (!frozen && !held) {
       const dashing = e.boss ? bossAI(e, dt) : false;
-      if (!dashing) { const slow = lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1;
-        const mv = (e.ranged && d < 260 ? 0 : 1) * slow * (1 - clockSlow()); e.x += (P.x - e.x)/d * e.speed * dt * mv; e.y += (P.y - e.y)/d * e.speed * dt * mv; }
-      if (e.ranged) { e.fireT -= dt * (lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1) * (1 - clockSlow());   // 방어막 안에서는 발사도 느려짐
+      if (!dashing) {
+        const slow = (lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1) * chill;
+        let tx = P.x, ty = P.y, stop = e.ranged && d < 260;
+        if (hal) { const o = e.foe; if (o) { tx = o.x; ty = o.y; stop = dist2(e, o) < (e.r + o.r)**2; } else stop = true; }
+        else if (!e.boss && M2.golems.length) {                 // 흙골렘이 적을 유인
+          let bg = null, bd = Math.min(d * d * 1.4, 320*320);
+          for (const g of M2.golems) { const gd = dist2(e, g); if (gd < bd) { bd = gd; bg = g; } }
+          if (bg) { tx = bg.x; ty = bg.y; stop = bd < (bg.r + e.r)**2; }
+        }
+        const td = Math.hypot(tx - e.x, ty - e.y) || 1, mv = (stop ? 0 : 1) * slow * (1 - clockSlow());
+        e.x += (tx - e.x)/td * e.speed * dt * mv; e.y += (ty - e.y)/td * e.speed * dt * mv;
+      }
+      if (e.ranged && !hal) { e.fireT -= dt * (lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1) * (1 - clockSlow()) * chill;   // 방어막 안에서는 발사도 느려짐
         if (e.fireT <= 0 && d < 520) { e.fireT = 5.5; ebullets.push({ x:e.x, y:e.y, vx:(P.x-e.x)/d*230, vy:(P.y-e.y)/d*230, life:4, r:8, dmg:e.dmg, green:true }); } }
     }
     e.x += e.kx * dt; e.y += e.ky * dt;
     e.kx *= Math.pow(0.02, dt); e.ky *= Math.pow(0.02, dt);
-    if (!frozen && e.hp > 0 && d < e.r + P.r && e.hitCd <= 0) {
+    if (!frozen && !held && !hal && e.hp > 0 && d < e.r + P.r && e.hitCd <= 0) {
       e.hitCd = 0.7;
       hurtPlayer(e.dmg);
     }
@@ -1176,7 +1540,7 @@ function update(dt) {
     it.dead = true;
     if (it.kind === 'meat') { P.hp = Math.min(P.maxHp, P.hp + 30); floaters.push({ x:P.x, y:P.y - 20, txt:'+30', t:0.8 }); }
     else if (it.kind === 'magnet') { const bonus = lvl('scroll') >= 7, mb = magnetXpBonus(), mulX = (bonus ? 3 : 1) * (1 + mb); for (const g of gems) { g.pull = true; if (mulX > 1) g.magX = mulX; }
-      const parts = []; if (mb > 0) parts.push('자석 +' + Math.round(mb * 100) + '%'); if (bonus) parts.push('비전서 x3'); if (parts.length) floaters.push({ x:P.x, y:P.y - 40, txt:'경험치 ' + parts.join(' · '), t:1.2, gold:true }); for (const i of items) if (i.kind === 'coin') i.pull = true; }
+      const parts = []; if (mb > 0) parts.push('자석 +' + Math.round(mb * 100) + '%'); if (bonus) parts.push(UPGRADES.scroll.evo.name + ' x3'); if (parts.length) floaters.push({ x:P.x, y:P.y - 40, txt:'경험치 ' + parts.join(' · '), t:1.2, gold:true }); for (const i of items) if (i.kind === 'coin') i.pull = true; }
     else if (it.kind === 'coin') { P.gold += it.v; SAVE.gold += it.v; persist(); floaters.push({ x:P.x, y:P.y - 24, txt:'+' + it.v, t:0.7, gold:true }); }
     else if (it.kind === 'chest') P.pending++;
   }
@@ -1545,6 +1909,24 @@ function brick0() {
   ln(-.75, -.33, .6, -.33, 'rgba(255,255,255,.4)', .07);
 }
 
+Object.assign(ICONS, {
+  golemEvo() { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16; ICONS.golem(); ctx.shadowBlur = 0; sh('#65a30d', () => poly([[-.5,-.75],[-.2,-1.05],[0,-.8],[.2,-1.05],[.5,-.75]]), .07); sh('#fde047', () => circ(0, .15, .16), .05); },
+  railgun() { sh('#0f172a', () => circ(0, 0, .95)); sh('#64748b', () => poly([[-.75,.45],[-.45,.75],[.35,-.05],[.05,-.35]])); sh('#22d3ee', () => poly([[.1,-.3],[.3,-.1],[.85,-.65],[.65,-.85]]), .07); sh('#334155', () => circ(-.5, .5, .22), .06); },
+  railgunEvo() { ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 16; sh('#1e1b4b', () => circ(0, 0, .95)); ctx.shadowBlur = 0; for (let i = 0; i < 8; i++) { ctx.save(); ctx.rotate(i*Math.PI/4); sh('#c4b5fd', () => poly([[-.07,-.2],[.07,-.2],[.1,-.92],[-.1,-.92]]), .03); ctx.restore(); } sh('#fff', () => circ(0, 0, .22), .06); },
+  palm() { sh('#155e75', () => circ(0, 0, .95)); sh('#fed7aa', () => poly([[-.55,.65],[-.7,.0],[-.5,-.05],[-.38,.2],[-.4,-.6],[-.18,-.62],[-.1,.0],[-.06,-.72],[.18,-.72],[.18,.0],[.26,-.6],[.46,-.56],[.4,.25],[.2,.68]]), .07); ln(.55, -.4, .75, -.1, '#a5f3fc', .1); ln(.6, .1, .8, .4, '#a5f3fc', .1); },
+  palmEvo() { sh('#1e293b', () => circ(0, 0, .98)); [[-.6,.8],[-.25,.62],[.1,.45],[.45,.3],[.75,.18]].forEach(([y, w]) => sh('#cbd5e1', () => ell(0, y, w, .13), .05)); },
+  frost() { sh('#0c4a6e', () => circ(0, 0, .95)); for (let i = 0; i < 6; i++) { ctx.save(); ctx.rotate(i*Math.PI/3); ln(0, 0, 0, -.75, '#e0f2fe', .13); ln(0, -.45, -.18, -.62, '#e0f2fe', .09); ln(0, -.45, .18, -.62, '#e0f2fe', .09); ctx.restore(); } },
+  frostEvo() { ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = 18; ICONS.frost(); ctx.shadowBlur = 0; sh('#fff', () => poly(starPts(6, .34, .16, 0)), .05); },
+  poison() { sh('#365314', () => circ(0, 0, .95)); [[-.3,.2,.36],[.28,.18,.4],[0,-.28,.38]].forEach(([x,y,r]) => sh('#84cc16', () => circ(x, y, r), .06)); sh('#1a2e05', () => circ(-.14, .05, .09), .03); sh('#1a2e05', () => circ(.16, .05, .09), .03); },
+  poisonEvo() { ctx.shadowColor = '#a3e635'; ctx.shadowBlur = 18; ICONS.poison(); ctx.shadowBlur = 0; sh('#bef264', () => circ(.55, -.55, .16), .05); sh('#bef264', () => circ(-.6, -.45, .12), .04); },
+  halluc() { sh('#701a75', () => circ(0, 0, .95)); ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = .11; ctx.beginPath(); for (let i = 0; i <= 60; i++) { const a = i*.3, r = i*.0125; i ? ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r) : ctx.moveTo(0, 0); } ctx.stroke(); },
+  hallucEvo() { ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 16; sh('#2e1065', () => circ(0, 0, .95)); ctx.shadowBlur = 0; sh('#fff', () => ell(0, 0, .68, .38), .06); sh('#9333ea', () => circ(0, 0, .26), .05); sh('#000', () => circ(0, 0, .1), .02); },
+  firearrow() { sh('#431407', () => circ(0, 0, .95)); ln(-.6, .6, .35, -.35, '#fde68a', .12); sh('#e5e7eb', () => poly([[.75,-.75],[.15,-.55],[.55,-.15]]), .06); sh('#f97316', () => poly([[-.4,.4],[-.8,.35],[-.7,.7],[-.35,.8]]), .06); },
+  curse() { sh('#1c1917', () => circ(0, 0, .95)); sh('#e7e5e4', () => circ(0, -.12, .5)); sh('#e7e5e4', () => poly([[-.28,.28],[.28,.28],[.22,.65],[-.22,.65]]), .07); sh('#7f1d1d', () => circ(-.19, -.12, .14), .03); sh('#7f1d1d', () => circ(.19, -.12, .14), .03); },
+  curseEvo() { ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 16; sh('#09090b', () => circ(0, 0, .95)); ctx.shadowBlur = 0; sh('#f8fafc', () => poly([[-.18,.75],[-.28,.1],[-.62,-.3],[-.46,-.42],[-.2,-.1],[-.3,-.7],[-.1,-.74],[0,-.18],[.1,-.8],[.3,-.76],[.22,-.1],[.5,-.55],[.66,-.42],[.3,.15],[.2,.75]]), .06); },
+  gravity() { sh('#2e1065', () => circ(0, 0, .95)); sh('#0a0a0a', () => circ(0, 0, .4), .06); ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = .1; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, .65, i*2.1, i*2.1 + 1.3); ctx.stroke(); } },
+  gravityEvo() { ctx.shadowColor = '#8b5cf6'; ctx.shadowBlur = 18; ICONS.gravity(); ctx.shadowBlur = 0; for (let i = 0; i < 6; i++) { const a = i*Math.PI/3; sh('#ddd6fe', () => circ(Math.cos(a)*.72, Math.sin(a)*.72, .14), .04); } },
+});
 Object.assign(ICONS, {
   sonic() { sh('#164e63', () => circ(0, 0, .95)); [.78, .5].forEach(r => sh(null, () => circ(0, 0, r), .09)); ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = .1; [.78, .5].forEach(r => { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); }); sh('#cffafe', () => circ(0, 0, .22), .06); },
   sonicEvo() { ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 16; sh('#3b0764', () => circ(0, 0, .98)); ctx.shadowBlur = 0; ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = .09; [.8, .6, .4].forEach(r => { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); }); sh('#f5f3ff', () => circ(0, 0, .18), .06); },
@@ -2123,6 +2505,7 @@ function drawWorld() {
     ctx.fillStyle = g; ctx.globalAlpha = Math.min(1, f.t); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     icon(f.blue ? 'flameBlue' : 'flame', f.x + Math.sin(time*8+f.x)*f.r*.3, f.y + Math.cos(time*7+f.y)*f.r*.3, 28);
   }
+  drawMap2Ground();
   for (const g of gems) if (Math.abs(g.x - cam.x) < W/2 + 20 && Math.abs(g.y - cam.y) < H/2 + 20) icon(g.v >= 5 ? 'gemGold' : 'gem', g.x, g.y, g.v >= 5 ? 22 : 15);   // 화면 안의 보석만 그림
   for (const it of items) if (it.kind === 'coin') { shadow(it.x, it.y + 9, 7); icon('coin', it.x, it.y + Math.sin(time*6 + it.x)*2, 16); }
   for (const it of items) if (it.kind !== 'coin') { const by = it.y + Math.sin(time*5)*3; shadow(it.x, it.y + 14, 12);
@@ -2152,6 +2535,7 @@ function drawWorld() {
     icon(e.icon, e.x, e.y + (e.boss ? 0 : -Math.abs(Math.sin(time * 8 + e.x * 0.1)) * 3), e.size, e.x > P.x);
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
+    drawStatus(e);
     if (e.carry) { const cy = e.y - e.size*0.75 - 4 + Math.sin(time*6)*3; ctx.fillStyle = 'rgba(255,230,120,.35)'; ctx.beginPath(); ctx.arc(e.x, cy, 16, 0, 7); ctx.fill(); icon(e.carry, e.x, cy, 22); }
     if (!e.boss && e.maxHp >= 40 && e.hp < e.maxHp) bar(e.x - 20, e.y - e.r - 8, 40, 4, e.hp/e.maxHp, '#e44');
   }
@@ -2215,6 +2599,14 @@ function drawWorld() {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
       if (p.evo) { ctx.scale(1.5, 1.5); ctx.shadowColor = '#fa6'; ctx.shadowBlur = 10; }
       ctx.rotate(Math.PI / 2); ctx.scale(p.evo ? 1 : 0.8, p.evo ? 1 : 0.8); ctx.scale(13, 13); kun(); ctx.restore();   // 굵은 외곽선이 있는 쿠나이
+    } else if (p.kind === 'palm') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = Math.min(1, p.life*2.5); ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { ctx.strokeStyle = ['#ecfeff','#a5f3fc','#22d3ee'][i]; ctx.lineWidth = 8 - i*2; ctx.beginPath(); ctx.arc(-i*12, 0, p.r*(1 - i*0.18), -1.2, 1.2); ctx.stroke(); }
+      ctx.restore(); ctx.globalAlpha = 1;
+    } else if (p.kind === 'farrow') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ln(-18, 0, 8, 0, '#78350f', 4);
+      ctx.fillStyle = '#e5e7eb'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(4, -5); ctx.lineTo(4, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-22, -7); ctx.lineTo(-26 - Math.random()*8, 0); ctx.lineTo(-22, 7); ctx.fill(); ctx.restore();
     } else if (p.kind === 'fireball') {
       ctx.save(); ctx.shadowColor = '#f97316'; ctx.shadowBlur = 18; ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r*1.2, 0, 7); ctx.fill();
       ctx.shadowBlur = 0; ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r*0.75, 0, 7); ctx.fill();
@@ -2264,6 +2656,7 @@ function drawWorld() {
       ctx.restore();
     }
   }
+  drawMap2Top();
   for (const w of waves) {
     if (w.t < 0) continue;
     const a = Math.max(0, 1 - w.r / w.max);
@@ -2277,8 +2670,8 @@ function drawWorld() {
     for (let i = 1; i < seg; i++) { const k = i / seg, j = (Math.random() - 0.5) * 22; ctx.lineTo(x0 + dx*k - dy/len*j, y0 + dy*k + dx/len*j); }
     ctx.lineTo(a.x1, a.y1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.shadowColor = a.evo ? '#e879f9' : '#60a5fa'; ctx.shadowBlur = 12; ctx.strokeStyle = a.evo ? '#c026d3' : '#3b82f6'; ctx.lineWidth = a.evo ? 7 : 5; ctx.stroke();
-    ctx.shadowBlur = 0; ctx.strokeStyle = '#eff6ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.shadowColor = a.evo ? '#e879f9' : '#60a5fa'; ctx.shadowBlur = 12; ctx.strokeStyle = a.evo ? '#c026d3' : '#3b82f6'; ctx.lineWidth = a.w || 6; ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#eff6ff'; ctx.lineWidth = Math.max(2, (a.w || 6) * 0.3); ctx.stroke();
   }
   for (const bo of bolts) {
     ctx.globalAlpha = bo.t / bo.tmax; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -2423,7 +2816,7 @@ function button(label, x, y, w, h, fn, col = '#2f6fdd') {
   btns.push({ x, y, w, h, fn });
 }
 let shopMap = 1;
-function openShop() { shopFrom = state; state = 'shop'; shopMsg = ''; shopConfirm = false; shopMap = SAVE.cleared1 ? MAPID : 1; }
+function openShop() { applyMapNames(MAPID); shopFrom = state; state = 'shop'; shopMsg = ''; shopConfirm = false; shopMap = SAVE.cleared1 ? MAPID : 1; }
 function closeShop() { state = shopFrom; }
 
 const EQUIP = [
@@ -2437,7 +2830,7 @@ const EQUIP = [
 ].map(e => ({ ...e, store:'up' }));
 const EQUIP2_NAMES = { armor:'흑요석 갑옷', vitality:'고원의 생명력', power:'증폭 핵', swift:'부유 장화', learn:'고대 기록', greed:'광맥 탐지', revive:'재의 부적' };
 const EQUIP2 = EQUIP.map(e => ({ ...e, name:EQUIP2_NAMES[e.id], store:'up2' }));   // 2번 맵 장비 (따로 성장)
-const AFFINITY = (m = 1) => WEAPON_KEYS.filter(k => k !== 'dmgup' && inMap(k, m)).map(k => ({ id:k, name:UPGRADES[k].name, icon:UPGRADES[k].icon, desc:'레벨업 시 등장 확률 증가', max:10, cost:l => 1500*(l+1), store:'aff', label:'등장 확률', fmt:l => '+' + 20*l + '%' }));
+const AFFINITY = (m = 1) => WEAPON_KEYS.filter(k => k !== 'dmgup' && inMap(k, m)).map(k => ({ id:k, name:k === 'scroll' ? (m === 2 ? '마도서' : '닌자 스크롤') : UPGRADES[k].name, icon:UPGRADES[k].icon, desc:'레벨업 시 등장 확률 증가', max:10, cost:l => 1500*(l+1), store:'aff', label:'등장 확률', fmt:l => '+' + 20*l + '%' }));
 
 const CHARS = [
   { id:'ninja',    name:'닌자',        icon:'ninja',     start:'kunai',     cost:0,    desc:'균형 잡힌 기본 캐릭터' },
@@ -2566,8 +2959,8 @@ function wrapText(str, x, y, maxW, lh, col) {
 }
 // [라벨, 값, 단위]  단위: 'dmg'(피해: 보정 반영) / 'cd'(쿨타임: 쿨감 반영) / 그 외 접미사
 const SKILL_STATS = {
-  kunai:    l => l >= 7 ? [['개수', 12, '개'], ['피해', 100, 'dmg'], ['쿨타임', 0.35, 'cd'], ['관통', 5, '회'], ['탄속', 780, '']]
-                          : [['개수', l, '개'], ['피해', 18 + 6*l, 'dmg'], ['쿨타임', 0.7 - 0.07*l, 'cd'], ['관통', l >= 5 ? 2 : l >= 2 ? 1 : 0, '회'], ['탄속', 740, '']],
+  kunai:    l => l >= 7 ? [['개수', 12, '개'], ['피해', 300, 'dmg'], ['쿨타임', 0.35, 'cd'], ['관통', 5, '회'], ['탄속', 780, '']]
+                          : [['개수', l, '개'], ['피해', 54 + 18*l, 'dmg'], ['쿨타임', 0.7 - 0.07*l, 'cd'], ['관통', l >= 5 ? 2 : l >= 2 ? 1 : 0, '회'], ['탄속', 740, '']],
   shuriken: l => l >= 7 ? [['개수', 6, '개'], ['피해', 150, 'dmg'], ['사거리', 330, ''], ['크기', 38, ''], ['폭발 피해(0.2초마다)', 50, 'dmg'], ['폭발 반경', 70, ''], ['쿨타임', 2.6, 'cd']]
                           : [['개수', l, '개'], ['피해', 14 + 4*l, 'dmg'], ['사거리', 130 + 32*l, ''], ['크기', 14 + 2.5*l, ''], ['쿨타임', 2.2 - 0.12*l, 'cd']],
   shield:   l => [['범위(반경)', l >= 7 ? 340 : 60 + 30*l, ''], ['적 둔화', 25 + 2.5*(Math.min(l, 7) - 1), '%'], ['피해(0.4초마다)', l >= 7 ? 45 : 6 + 5*l, 'dmg'], ['받는 피해 감소', 30 + 5*(Math.min(l, 7) - 1), '%']],
@@ -2590,9 +2983,24 @@ const SKILL_STATS = {
                           : [['보석 흡수 범위 증가', 25*l, '%'], ['자석 경험치 보너스', Math.min(100, 15*l), '%'], ['드롭 중 자석 비율', 35 + 8*l, '%'], ['고기/자석 드롭 간격', 100 - 10*l, '%']],
   vampire:  l => l >= 7 ? [['구체 수', 9, '개'], ['구체 피해', 40, 'dmg'], ['처치 시 회복', 5, ''], ['구체 쿨타임', 0.76, 'cd'], ['오라 반경', 190, ''], ['흡수 피해(0.4초마다)', 28, 'dmg'], ['흡수 체력 회복', 10, '%'], ['초당 최대 회복', 30, '']]
                           : [['구체 수', 2 + l, '개'], ['피해', 12 + 4*l, 'dmg'], ['처치 시 회복', 5, ''], ['쿨타임', 1.6 - 0.12*l, 'cd']],
-  sonic:    l => [['파동 수', l >= 7 ? 3 : l >= 4 ? 2 : 1, '회'], ['피해', l >= 7 ? 90 : 14 + 6*l, 'dmg'], ['범위(반경)', l >= 7 ? 420 : 150 + 22*l, ''], ['밀어내기', l >= 7 ? 700 : 430, ''], ['쿨타임', l >= 7 ? 1.4 : 2.2 - 0.12*l, 'cd']],
-  fireball: l => [['불덩이 수', l >= 7 ? 5 : 1 + Math.floor(l / 2), '개'], ['폭발 피해', l >= 7 ? 150 : 30 + 12*l, 'dmg'], ['폭발 반경', l >= 7 ? 130 : 50 + 8*l, ''], ['쿨타임', l >= 7 ? 1.0 : 1.4 - 0.08*l, 'cd']],
-  emfield:  l => [['번개 줄기', l >= 7 ? 14 : 2 + l, '개'], ['피해', l >= 7 ? 55 : 12 + 5*l, 'dmg'], ['사거리', l >= 7 ? 360 : 160 + 20*l, ''], ['연쇄', l >= 4 ? '60% 피해' : '없음'], ['쿨타임', l >= 7 ? 0.3 : 0.7 - 0.04*l, 'cd']],
+  sonic:    l => [['피해', l >= 7 ? 110 : 16 + 9*l, 'dmg'], ['발생 간격', l >= 7 ? 1.2 : 2.4 - 0.18*l, 'cd'], ['범위(반경)', l >= 7 ? 320 : 190 + 10*l, ''], ['밀어내기', l >= 7 ? 800 : 350 + 60*l, ''], ['경직', l >= 7 ? '0.5초' : '없음']],
+  fireball: l => l >= 7 ? [['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.6, 'cd']]
+                          : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
+  golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
+                          : [['최대 골렘 수', golemMax(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 8 - 0.7*l, 'cd']],
+  emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '인접한 적' : '없음']],
+  railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', l >= 7 ? 3 : 3.2 - 0.25*l, 'cd']],
+  palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
+                          : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
+  frost:    l => [['오라 반경', l >= 7 ? 250 : 90 + 20*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 75 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음']],
+  poison:   l => l >= 7 ? [['독구름', 2, '개'], ['중독 피해(초당)', 60, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 5, 'cd']]
+                          : [['방출 반경', 120 + 20*l, ''], ['중독 피해(초당)', 8 + 6*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
+  halluc:   l => [['범위(반경)', l >= 7 ? 420 : 150 + 35*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
+  firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.4, 'cd']]
+                          : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
+  curse:    l => [['지속 피해(매초)', l >= 7 ? 40 : 3 + 3*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 100 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
+  gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 105, '']]
+                          : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
   dmgup:    l => [['모든 공격력 증가', 5*l, '%']],
 };
 const fmtN = v => String(Math.round(v * 100) / 100);
@@ -2676,8 +3084,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const CHANGELOG = [
+  { v:'2.1.0', date:'2026-11-28', items:[
+    '붉은 고원 스킬 12종으로 재정비: 음파, 파이어볼, 흙골렘, 전자기장, 전자포, 장풍, 빙결 오라, 독가스, 환각음파, 불꽃화살, 죽음의 저주, 중력탄',
+    '붉은 고원에서는 닌자 스크롤이 "마도서"로 표시',
+    '1번 맵 쿠나이 피해 3배, 사신 체력 절반',
+  ] },
   { v:'2.0.0', date:'2026-11-28', items:[
     '맵 선택 화면 추가: 1번 맵에서 죽음의 군주를 쓰러뜨리면 2번 맵 "붉은 고원" 해금',
     '붉은 고원 전용 스킬: 음파(피해+밀어내기), 파이어볼, 전자기장 (보조 스킬은 공통)',
@@ -3023,7 +3436,7 @@ function selectMap(m) {
 }
 const MAPS = [
   { id:1, name:'초원',      desc:'첫 번째 맵', c1:'#8ad45a', c2:'#80cc52', skills:'쿠나이, 수리검, 방어막 등' },
-  { id:2, name:'붉은 고원',  desc:'어둡고 붉은 회색 고원', c1:'#4d3d40', c2:'#47383b', skills:'음파, 파이어볼, 전자기장' },
+  { id:2, name:'붉은 고원',  desc:'어둡고 붉은 회색 고원', c1:'#4d3d40', c2:'#47383b', skills:'음파, 골렘, 중력탄 등 12종' },
 ];
 function drawMaps() {
   ctx.fillStyle = '#16202c'; ctx.fillRect(0, 0, W, H);
