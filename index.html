@@ -287,6 +287,8 @@ const UPGRADES = {
               evo:{ name:'파멸의 손아귀', icon:'curseEvo', desc:'체력 100 이하의 적은 그림자 속 하얀 손에 끌려가 즉사한다' } },
   gravity:  { name:'중력탄',   map:2, icon:'gravity', desc: l => l===0 ? '적을 끌어모으는 중력탄. 중심에 가까울수록 피해가 크다' : '중력탄 수·피해·쿨타임·범위 향상',
               evo:{ name:'중력장',        icon:'gravityEvo', desc:'플레이어 주위 6곳에 중력장이 열려 적을 모으고 강력한 피해를 준다' } },
+  holysword:{ name:'신성한 검', map:2, icon:'holySword', desc: l => l===0 ? '일정 시간마다 거대한 검이 하늘에서 떨어진다. 맞은 적 하나당 체력 10 회복' : '크기·범위·피해·회복량 증가, 쿨타임 감소',
+              evo:{ name:'산달폰',        icon:'sandalphon', desc:'보라색 줄기로 장식된 거대한 검이 주위를 회전하며 적을 썰고, 공격할 때마다 체력 5 회복' } },
   dmgup:    { name:'공격력 강화', icon:'powerup', desc: l => l===0 ? '모든 공격력 +5% (레벨 제한 없음)' : '모든 공격력 +5% 추가', evo:null },
   soccer:   { name:'축구공',     icon:'ball', desc: l => l===0 ? '적들 사이를 튕겨 다니는 축구공을 찬다' : '레벨마다 공 +1개, 공 크기·튕기는 횟수·피해 증가',
               evo:{ name:'불꽃 슈팅',   icon:'ballEvo', desc:'불타는 거대 축구공 6개가 15번씩 튕기며 폭발한다' } },
@@ -322,7 +324,7 @@ let cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN,
 function start() {
   P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, pending:0,
         w:Object.fromEntries(WEAPON_KEYS.map(k => [k, 0])),
-        cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
+        cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1, holysword:1}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
         auraT:0, spikeT:0, freeze:0, freezeCd:12, revived:false };
   P.w[curChar().start] = 1; P.trail = []; P.trailT = 0;
   P.maxHp = calcMaxHp(); P.hp = P.maxHp; P.gold = 0; P.ended = false; P.extraRevive = upLv('revive') > 0;
@@ -607,10 +609,10 @@ function updateVampAura(dt) {        // 최대 레벨: 그림자 안의 적 체�
   if (drained > 0) vampHeal(Math.min(12, drained * 0.1), true);   // 흡수량의 10%, 0.4초마다 최대 12 (초당 30)
 }
 // ==================== 2번 맵 스킬 (tangtang맵2스킬기획서) ====================
-const newM2 = () => ({ golems:[], beams:[], clouds:[], tors:[], fields:[], meteors:[], rollers:[], graves:[], torT:0.5, curseT:1 });
+const newM2 = () => ({ swords:[], golems:[], beams:[], clouds:[], tors:[], fields:[], meteors:[], rollers:[], graves:[], torT:0.5, curseT:1 });
 let M2 = newM2();
 const stunEnemy = (e, t) => { e.stun = Math.max(e.stun || 0, e.boss ? t * 0.25 : t); };
-const dot = (e, v) => { e.hp -= v * dmgMulNow(); };   // 지속 피해 (숫자 표시 없음)
+const dot = (e, v) => { if (e.hal > 0 && !e.boss) return; e.hp -= v * dmgMulNow(); };   // 지속 피해 (숫자 표시 없음)
 const ring = (x, y, r, c, t = 0.4) => particles.push({ x, y, ring:r, t, tmax:t, c });
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d; };
 const byDist = r => enemies.filter(e => e.hp > 0 && dist2(P, e) < r*r).sort((a, b) => dist2(P, a) - dist2(P, b));
@@ -656,16 +658,16 @@ function updateGolems(dt) {
     P.cd.golem = (10 - 0.8*lv) * cdMul();
   }
   for (const g of M2.golems) {
-    const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < 420*420);
+    const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < 720*720);
     let t = null;
-    if (g.evo) t = nearest(g, near, 600);
+    if (g.evo) t = nearest(g, near, 900);
     else for (const w of [0.8, 1.5]) {       // 담당 방향의 적 우선
-      t = nearest(g, near.filter(e => Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), g.ang)) < w), 700);
+      t = nearest(g, near.filter(e => Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), g.ang)) < w), 1000);
       if (t) break;
     }
-    const tx = t ? t.x : g.evo ? P.x + 70 : P.x + Math.cos(g.ang)*230, ty = t ? t.y : g.evo ? P.y : P.y + Math.sin(g.ang)*230, d = Math.hypot(tx - g.x, ty - g.y) || 1;
+    const tx = t ? t.x : g.evo ? P.x + 70 : P.x + Math.cos(g.ang)*400, ty = t ? t.y : g.evo ? P.y : P.y + Math.sin(g.ang)*400, d = Math.hypot(tx - g.x, ty - g.y) || 1;
     if (d > g.r + 8) { const v = g.evo ? 120 : 95; g.x += (tx - g.x)/d*v*dt; g.y += (ty - g.y)/d*v*dt; }
-    if (Math.hypot(g.x - P.x, g.y - P.y) > 520) { g.x = P.x + rand(-60,60); g.y = P.y + rand(-60,60); }
+    if (Math.hypot(g.x - P.x, g.y - P.y) > 900) { g.x = P.x + rand(-60,60); g.y = P.y + rand(-60,60); }
     g.face = tx >= g.x ? 1 : -1; g.atk -= dt;
     const reach = g.evo ? 170 : g.r + 26;
     if (g.atk <= 0 && enemies.some(e => dist2(g, e) < (reach + e.r)**2)) {
@@ -875,6 +877,62 @@ function updateFields(dt) {
     P.gfields.forEach((f, i) => { const a = time*0.5 + i*Math.PI/3; f.x = P.x + Math.cos(a)*220; f.y = P.y + Math.sin(a)*220; pullAndHurt(f, dt, 170); });
   } else P.gfields = null;
 }
+// 13. 신성한 검: 하늘에서 거대한 검이 낙하, 맞은 적 하나당 체력 회복. MAX 산달폰: 보라 줄기 검이 회전
+const swordSpec = lv => ({ r:60 + 12*lv, dmg:60 + 30*lv, heal:10 + 2*(lv - 1), size:1 + 0.14*lv });
+function callSword() {
+  const c = enemies.filter(e => e.hp > 0 && Math.abs(e.x - P.x) < W/2 - 20 && Math.abs(e.y - P.y) < H/2 - 20); if (!c.length) return false;
+  const sp = swordSpec(lvl('holysword'));
+  let best = c[0], bn = -1;                 // 적이 많이 모인 곳을 노림
+  for (let i = 0; i < 8; i++) { const t = c[Math.floor(Math.random()*c.length)], n = c.filter(q => dist2(t, q) < sp.r*sp.r).length; if (n > bn) { bn = n; best = t; } }
+  M2.swords.push({ x:best.x, y:best.y, t:0.6, stay:0.45, hit:false, ...sp });
+  return true;
+}
+function updateSwords(dt) {
+  for (const w of M2.swords) {
+    if (w.t > 0) w.t -= dt;
+    else w.stay -= dt;
+    if (w.t <= 0 && !w.hit) {
+      w.hit = true;
+      const n = enemies.filter(e => e.hp > 0 && dist2(w, e) < (w.r + e.r)**2).length;
+      explode(w.x, w.y, w.r, w.dmg, '#fde68a'); ring(w.x, w.y, w.r*1.3, '#ffffff');
+      for (let i = 0; i < 14; i++) particles.push({ s:rand(2,5), x:w.x, y:w.y, vx:rand(-220,220), vy:rand(-220,60), t:0.45, c:['#fff','#fde68a','#fbbf24'][i % 3] });
+      if (n) vampHeal(n * w.heal, true);
+    }
+  }
+  M2.swords = M2.swords.filter(w => w.stay > 0);
+  if (lvl('holysword') >= 7) {              // 산달폰: 회전하는 거대한 검
+    P.sAng = (P.sAng || 0) + dt * 2.8; P.sHits = P.sHits || new Map();
+    let healed = 0;
+    for (const e of enemies) if (e.hp > 0 && onLine(e, P.x, P.y, P.sAng, SANDAL_LEN, 56) && time - (P.sHits.get(e) || -9) > 0.5) {
+      P.sHits.set(e, time); damageEnemy(e, 170, -Math.sin(P.sAng)*220, Math.cos(P.sAng)*220); healed += 5;
+      particles.push({ x:e.x, y:e.y, vx:rand(-120,120), vy:rand(-120,120), t:0.25, c:'#d8b4fe' });
+    }
+    if (healed) vampHeal(healed, true);
+    if (P.sHits.size > 600) P.sHits.clear();
+  }
+}
+const SANDAL_LEN = 260;
+function drawBlade(len, evo) {              // 원점(손잡이)에서 +x 방향으로 뻗는 검
+  const w = len * (evo ? 0.11 : 0.16), g0 = len * 0.2;
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+  ctx.shadowColor = evo ? '#a855f7' : '#fde68a'; ctx.shadowBlur = 22;
+  ctx.fillStyle = evo ? '#ede9fe' : '#fefce8';
+  ctx.beginPath(); ctx.moveTo(g0, -w/2); ctx.lineTo(len - w, -w/2); ctx.lineTo(len, 0); ctx.lineTo(len - w, w/2); ctx.lineTo(g0, w/2); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+  ctx.strokeStyle = evo ? '#a78bfa' : '#fbbf24'; ctx.lineWidth = Math.max(2, w*0.14); ctx.beginPath(); ctx.moveTo(g0 + 6, 0); ctx.lineTo(len - w, 0); ctx.stroke();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.fillStyle = evo ? '#6b21a8' : '#f59e0b';
+  ctx.beginPath(); ctx.roundRect(g0 - w*0.25, -w*1.15, w*0.5, w*2.3, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = evo ? '#3b0764' : '#92400e'; ctx.fillRect(g0*0.3, -w*0.2, g0*0.7 - w*0.25, w*0.4); ctx.strokeRect(g0*0.3, -w*0.2, g0*0.7 - w*0.25, w*0.4);
+  ctx.beginPath(); ctx.arc(g0*0.25, 0, w*0.32, 0, 7); ctx.fillStyle = evo ? '#c084fc' : '#fde047'; ctx.fill(); ctx.stroke();
+  if (evo) {                                // 보라색 줄기 장식
+    for (const ph of [0, Math.PI]) {
+      ctx.beginPath();
+      for (let x = g0; x <= len - w; x += 5) { const y = Math.sin(x*0.085 + ph + time*3) * w*0.72; x === g0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.strokeStyle = '#581c87'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.fillStyle = '#c084fc';
+    for (let x = g0 + 24; x < len - w; x += 34) { const y = Math.sin(x*0.085 + time*3) * w*0.72; ctx.beginPath(); ctx.ellipse(x, y + (y > 0 ? 6 : -6), 8, 4, y > 0 ? 0.7 : -0.7, 0, 7); ctx.fill(); }
+  }
+}
 // 상태 이상 (경직/빙결/중독/환각)
 function updateStatus(dt) {
   for (const e of enemies) {
@@ -905,12 +963,13 @@ function updateMap2(dt, cm) {
   cast('emfield',   castArcs,     l => l >= 7 ? 0.8 : 1.0);
   cast('railgun',   fireRail,     l => l >= 7 ? 3.0 : 3.2 - 0.25*l);
   if (lvl('palm') && lvl('palm') < 7) cast('palm', firePalm, l => 1.7 - 0.09*l);
+  if (lvl('holysword') && lvl('holysword') < 7) cast('holysword', callSword, l => 5.2 - 0.45*l);
   cast('poison',    emitPoison,   l => l >= 7 ? 5 : 4 - 0.3*l);
   cast('halluc',    emitHalluc,   l => l >= 7 ? 7 : 9.5 - 0.6*l);
   if (lvl('firearrow')) { if (lvl('firearrow') >= 7) cast('firearrow', callMeteors, () => 2.4); else cast('firearrow', fireArrow, l => 1.5 - 0.1*l); }
   if (lvl('gravity') && lvl('gravity') < 7) cast('gravity', fireGravity, l => 5 - 0.35*l);
   updateWaves(dt); updateGolems(dt); updateBeams(dt); updateTornado(dt); updateFrost(dt); updateClouds(dt);
-  updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateStatus(dt);
+  updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateSwords(dt);
   for (const a of arcs) a.t -= dt; arcs = arcs.filter(a => a.t > 0);
   for (const g of M2.graves) g.t -= dt; M2.graves = M2.graves.filter(g => g.t > 0);
 }
@@ -948,6 +1007,16 @@ function drawStatus(e) {
   if (e.hal > 0) { ctx.strokeStyle = e.mind ? '#c084fc' : '#f0abfc'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const a = i*0.6 + time*7, r = i*0.55; const x = e.x + Math.cos(a)*r, y = e.y - e.size*0.62 + Math.sin(a)*r*0.6; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
 }
 function drawMap2Top() {
+  for (const w of M2.swords) {
+    const fall = w.t > 0 ? (w.t / 0.6) : 0, len = 150 * w.size, y = w.y - fall*fall*520;
+    if (w.t > 0) { ctx.fillStyle = 'rgba(253,224,71,' + (0.12 + 0.2*(1 - fall)) + ')'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r*(1 - fall*0.5), 0, 7); ctx.fill(); }
+    ctx.save(); ctx.globalAlpha = w.t > 0 ? 1 : Math.min(1, w.stay*3); ctx.translate(w.x, y - len + 8); ctx.rotate(Math.PI/2); drawBlade(len, false); ctx.restore(); ctx.globalAlpha = 1;
+  }
+  if (lvl('holysword') >= 7) {
+    ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.sAng || 0);
+    ctx.strokeStyle = 'rgba(192,132,252,.35)'; ctx.lineWidth = 26; ctx.beginPath(); ctx.arc(0, 0, SANDAL_LEN*0.75, -0.9, -0.1); ctx.stroke();
+    ctx.translate(26, 0); drawBlade(SANDAL_LEN - 26, true); ctx.restore();
+  }
   for (const g of M2.golems) {
     shadow(g.x, g.y + g.r, g.r);
     if (g.evo) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 18; }
@@ -1490,8 +1559,12 @@ function update(dt) {
   if (banner > 0) banner -= dt;
 
   director(dt);
-  updateWeapons(dt);
-  updateProjs(dt);
+  {   // 환각 상태의 적은 플레이어 스킬의 대상·피해에서 제외
+    const all = enemies; enemies = all.filter(e => !(e.hal > 0 && !e.boss));
+    updateWeapons(dt);
+    updateProjs(dt);
+    enemies = all; updateStatus(dt);
+  }
   const frozen = P.freeze > 0;
 
   // 적 이동·충돌
@@ -1952,6 +2025,10 @@ function brick0() {
   ln(-.75, -.33, .6, -.33, 'rgba(255,255,255,.4)', .07);
 }
 
+Object.assign(ICONS, {
+  holySword() { sh('#fefce8', () => poly([[-.16,.2],[-.16,-.68],[0,-.98],[.16,-.68],[.16,.2]]), .1); ln(0, -.7, 0, .1, '#fbbf24', .07); sh('#f59e0b', () => poly([[-.56,.2],[.56,.2],[.46,.4],[-.46,.4]])); sh('#92400e', () => poly([[-.1,.4],[.1,.4],[.1,.76],[-.1,.76]]), .08); sh('#fde047', () => circ(0, .84, .14), .07); },
+  sandalphon() { ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 18; ctx.save(); ctx.rotate(Math.PI/4); sh('#ede9fe', () => poly([[-.18,.25],[-.18,-.7],[0,-1.05],[.18,-.7],[.18,.25]]), .09); ctx.shadowBlur = 0; sh('#6b21a8', () => poly([[-.6,.25],[.6,.25],[.48,.45],[-.48,.45]])); sh('#3b0764', () => poly([[-.1,.45],[.1,.45],[.1,.78],[-.1,.78]]), .07); sh('#c084fc', () => circ(0, .86, .14), .06); ctx.strokeStyle = '#9333ea'; ctx.lineWidth = .1; ctx.beginPath(); for (let i = 0; i <= 24; i++) { const y = .2 - i*.044, x = Math.sin(i*.75)*.27; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.restore(); },
+});
 Object.assign(ICONS, {
   tome() {   // 마도서: 두꺼운 가죽 장정 + 마법진 + 걸쇠
     sh('#4c1d95', () => poly([[-.72,-.9],[.7,-.9],[.7,.9],[-.72,.9]]));
@@ -3063,6 +3140,8 @@ const SKILL_STATS = {
   curse:    l => [['지속 피해(매초)', l >= 7 ? 40 : 3 + 3*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 100 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
   gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 105, '']]
                           : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
+  holysword:l => l >= 7 ? [['검 길이', 260, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 5, ''], ['재타격 간격', 0.5, '초']]
+                          : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
   dmgup:    l => [['모든 공격력 증가', 5*l, '%']],
 };
 const fmtN = v => String(Math.round(v * 100) / 100);
@@ -3146,8 +3225,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.2.3';
+const VERSION = '2.3.0';
 const CHANGELOG = [
+  { v:'2.3.0', date:'2026-11-29', items:[
+    '붉은 고원 새 스킬 "신성한 검" (최대 레벨 "산달폰")',
+    '환각 상태의 적은 플레이어 스킬에 당하지 않음',
+    '흙골렘 활동 범위 확대',
+  ] },
   { v:'2.2.3', date:'2026-11-29', items:[
     '메테오: 갈색 암석 제거, 픽셀 불덩이와 꼬리, 플레이어 이동 방향으로 떨어짐',
     '흙골렘 동시 수 제한: 1레벨 2기, 레벨마다 +1',
@@ -3523,7 +3607,7 @@ function selectMap(m) {
 }
 const MAPS = [
   { id:1, name:'초원',      desc:'첫 번째 맵', c1:'#8ad45a', c2:'#80cc52', skills:'쿠나이, 수리검, 방어막 등' },
-  { id:2, name:'붉은 고원',  desc:'어둡고 붉은 회색 고원', c1:'#4d3d40', c2:'#47383b', skills:'음파, 골렘, 중력탄 등 12종' },
+  { id:2, name:'붉은 고원',  desc:'어둡고 붉은 회색 고원', c1:'#4d3d40', c2:'#47383b', skills:'음파, 골렘, 신성한 검 등 13종' },
 ];
 function drawMaps() {
   ctx.fillStyle = '#16202c'; ctx.fillRect(0, 0, W, H);
