@@ -267,7 +267,7 @@ const UPGRADES = {
               evo:{ name:'기절 음파',     icon:'sonicEvo', desc:'음파에 맞은 적이 0.5초간 경직된다' } },
   fireball: { name:'파이어볼', map:2, icon:'fireball', desc: l => l===0 ? '범위 피해를 주는 불덩이를 쏜다' : '피해·폭발 범위·쿨타임 향상',
               evo:{ name:'인페르노 볼',   icon:'fireballEvo', desc:'거대한 불덩이를 땅에 던진다. 굴러가며 불길을 남기고 대량의 피해를 준다' } },
-  golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 일정 시간마다 소환한다. 체력이 있고 적을 유인한다' : '크기·피해·체력 증가, 소환 간격 감소(골렘이 더 많아짐)',
+  golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 일정 시간마다 소환한다. 체력이 있고 적을 유인한다' : '최대 골렘 수 +1, 크기·피해·체력 증가, 소환 간격 감소',
               evo:{ name:'대지 골렘',     icon:'golemEvo', desc:'거대한 대지 골렘이 영구히 유지되며 강력한 광범위 공격을 한다' } },
   emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '적이 있는 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
               evo:{ name:'연쇄 전자기장', icon:'emfieldEvo', desc:'맞은 적과 인접한 적에게 번개가 연쇄하며 경직·피해를 준다' } },
@@ -385,7 +385,7 @@ function spawnEnemy(type, at) {
   const late = Math.max(0, time - 240);   // 4분까지는 체력 증가 없음 (이후 후반일수록 가파르게 강해짐)
   const big = type === 'brute' || type === 'titan' || type === 'warlord' || type === 'colossus';
   const pw = Math.max(0, powerLv() - 15);   // 스킬을 많이 모을수록 적도 단단해짐
-  const scale = (big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + 0.012 * pw) * (1 + Math.max(0, time - 480) / 400);   // 8분(거미 여왕 시기) 이후 적 체력 추가 증가
+  const scale = (big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + 0.012 * pw) * (1 + Math.max(0, time - 420) / 300);   // 8분(거미 여왕 시기) 이후 적 체력 추가 증가
   
   enemies.push({ type, x:p.x, y:p.y,
     hp:t.hp*scale, maxHp:t.hp*scale, speed:t.speed*(1+Math.min(Math.max(0, time - 120)/350, 0.8)) * rand(.9,1.1),
@@ -643,13 +643,13 @@ function fireFireball() {
   return true;
 }
 // 3. 흙골렘: 주기적으로 소환, 체력이 있고 적을 유인. MAX 대지 골렘: 영구 유지, 강력한 광역 공격
-const GOLEM_CAP = 10;   // 동시에 존재할 수 있는 최대 골렘 (렉 방지)
+const golemCap = lv => lv >= 7 ? 1 : lv + 1;   // 동시 골렘 수: 1레벨 2, 2레벨 3 ...
 function updateGolems(dt) {
   const lv = lvl('golem'); if (!lv) { M2.golems = []; return; }
   const evo = lv >= 7;
   if (evo && !M2.golems.some(g => g.evo)) { M2.golems = [{ evo:true, x:P.x + 60, y:P.y, r:48, hp:1, maxHp:1, atk:0.5, face:1 }]; ring(P.x, P.y, 120, '#a16207'); }
   P.cd.golem -= dt;
-  if (!evo && P.cd.golem <= 0 && M2.golems.length < GOLEM_CAP) {   // 살아있는 골렘과 상관없이 일정 시간마다 소환
+  if (!evo && P.cd.golem <= 0 && M2.golems.length < golemCap(lv)) {   // 살아있는 골렘과 상관없이 일정 시간마다 소환
     P.golemN = (P.golemN || 0) + 1;   // 황금각으로 담당 방향을 나눠 사방으로 퍼짐
     const a = P.golemN * 2.4, g = { ang:a, x:P.x + Math.cos(a)*80, y:P.y + Math.sin(a)*80, r:15 + 2*lv, hp:150 + 90*lv, maxHp:150 + 90*lv, atk:0.3, face:1 };
     M2.golems.push(g); ring(g.x, g.y, g.r*2, '#a16207');
@@ -810,7 +810,7 @@ function fireArrow() {
 }
 function callMeteors() {
   const c = enemies.filter(e => Math.abs(e.x - P.x) < W/2 && Math.abs(e.y - P.y) < H/2); if (!c.length) return false;
-  for (let i = 0; i < 12; i++) { const t = c[Math.floor(Math.random()*c.length)]; M2.meteors.push({ x:t.x + rand(-50,50), y:t.y + rand(-50,50), t:0.7 + i*0.09, tmax:0.7 }); }
+  for (let i = 0; i < 12; i++) { const t = c[Math.floor(Math.random()*c.length)]; M2.meteors.push({ x:t.x + rand(-50,50), y:t.y + rand(-50,50), t:0.7 + i*0.09, tmax:0.7, dir:P.face }); }   // 플레이어 이동 방향으로 떨어짐
   return true;
 }
 function updateMeteors(dt) {
@@ -978,15 +978,27 @@ function drawMap2Top() {
     ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(14, -10, r.r*0.3, 0, 7); ctx.fill(); ctx.restore();
   }
   for (const m of M2.meteors) if (m.t < m.tmax) {
-    const k = m.t / m.tmax, x = m.x + k*180, y = m.y - k*420;
-    ctx.strokeStyle = 'rgba(249,115,22,.7)'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 45, y - 105); ctx.stroke();
-    icon('meteor', x, y, 54);
+    const k = m.t / m.tmax, dir = m.dir || 1, x = m.x - dir*k*240, y = m.y - k*420;
+    const len = Math.hypot(240, 420), bx = -dir*240/len, by = -420/len;   // 꼬리 방향 (진행 반대)
+    for (let i = 0; i < 30; i++) {                       // 불타는 픽셀 꼬리
+      const q = i / 30, sp = 8 + q*26, sz = Math.max(3, 15 - q*11 + Math.random()*4);
+      ctx.globalAlpha = 1 - q*0.75; ctx.fillStyle = q < 0.25 ? '#fde047' : q < 0.6 ? '#fb923c' : '#ef4444';
+      ctx.fillRect(x + bx*(10 + q*110) + (Math.random() - 0.5)*sp - sz/2, y + by*(10 + q*110) + (Math.random() - 0.5)*sp - sz/2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+    for (let gy = -3; gy <= 3; gy++) for (let gx = -3; gx <= 3; gx++) {   // 이글거리는 픽셀 불덩이
+      const d = Math.hypot(gx, gy) + Math.random()*0.7; if (d > 3.4) continue;
+      ctx.fillStyle = d > 2.7 ? '#dc2626' : d > 1.9 ? '#f97316' : d > 1.1 ? '#fbbf24' : '#fef9c3';
+      ctx.fillRect(x + gx*8 - 4.5, y + gy*8 - 4.5, 9, 9);
+    }
   }
   for (const b of M2.beams) {
     const x1 = P.x + Math.cos(b.a)*b.len, y1 = P.y + Math.sin(b.a)*b.len, w = b.cur || 2;
-    ctx.lineCap = 'round'; ctx.shadowColor = b.evo ? '#a855f7' : '#22d3ee'; ctx.shadowBlur = 22;
-    ctx.strokeStyle = b.evo ? '#7c3aed' : '#06b6d4'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(x1, y1); ctx.stroke();
+    const r0 = b.evo ? 60 : 34, x0 = P.x + Math.cos(b.a)*r0, y0 = P.y + Math.sin(b.a)*r0;   // 플레이어를 가리지 않게 바깥에서 시작
+    ctx.lineCap = 'butt'; ctx.shadowColor = b.evo ? '#a855f7' : '#22d3ee'; ctx.shadowBlur = b.evo ? 12 : 18;
+    ctx.strokeStyle = b.evo ? '#7c3aed' : '#06b6d4'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     ctx.shadowBlur = 0; ctx.strokeStyle = '#ecfeff'; ctx.lineWidth = Math.max(1, w*0.4); ctx.stroke();
+    ctx.lineCap = 'round';
   }
 }
 function fireKunai() {
@@ -1852,10 +1864,12 @@ const ICONS = {
     sh('#38bdf8', () => circ(0, -.1, .15), .07);
   },
   meteor() {
-    sh('#f97316', () => poly([[.05,-.75],[-1,.75],[.75,.05]]));
-    sh('#fde047', () => poly([[.05,-.5],[-.6,.5],[.5,.05]]), .0001);
-    sh('#7c3f1d', () => circ(.3, -.3, .58));
-    ctx.fillStyle = '#4a230d'; ctx.beginPath(); circ(.15, -.45, .12); circ(.45, -.15, .09); circ(.5, -.5, .07); ctx.fill();
+    const px = (x, y, w, c) => { ctx.fillStyle = c; ctx.fillRect(x - w/2, y - w/2, w, w); };   // 픽셀 불덩이
+    [[-.85,.8,.2],[-.6,.45,.24],[-.35,.78,.18],[-.55,.15,.18],[-.1,.55,.28],[-.8,.5,.16]].forEach(([x,y,w], i) => px(x, y, w, i % 2 ? '#fb923c' : '#ef4444'));
+    for (let gy = -3; gy <= 3; gy++) for (let gx = -3; gx <= 3; gx++) {
+      const d = Math.hypot(gx, gy); if (d > 3.2) continue;
+      px(.25 + gx*.19, -.25 + gy*.19, .2, d > 2.5 ? '#dc2626' : d > 1.7 ? '#f97316' : d > .9 ? '#fbbf24' : '#fef9c3');
+    }
   },
   drone() {
     ln(-.55, -.5, .55, .5, '#4b5563', .15); ln(.55, -.5, -.55, .5, '#4b5563', .15);
@@ -3035,7 +3049,7 @@ const SKILL_STATS = {
   fireball: l => l >= 7 ? [['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.6, 'cd']]
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
-                          : [['최대 동시 골렘', 10, '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
+                          : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '인접한 적' : '없음']],
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', l >= 7 ? 3 : 3.2 - 0.25*l, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
@@ -3132,8 +3146,14 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.2.2';
+const VERSION = '2.2.3';
 const CHANGELOG = [
+  { v:'2.2.3', date:'2026-11-29', items:[
+    '메테오: 갈색 암석 제거, 픽셀 불덩이와 꼬리, 플레이어 이동 방향으로 떨어짐',
+    '흙골렘 동시 수 제한: 1레벨 2기, 레벨마다 +1',
+    '전자포 레이저가 플레이어를 가리지 않게 바깥에서 시작',
+    '7분 이후 적 체력 증가',
+  ] },
   { v:'2.2.2', date:'2026-11-29', items:[
     '흙골렘 소환 간격 증가, 골렘마다 담당 방향을 나눠 사방으로 퍼져 공격',
   ] },
@@ -3372,7 +3392,7 @@ const BOSS_DEX = [
 ];
 const BEST_LIST = [...ENEMY_DEX.map(e => ({ ...e, icon:ENEMY_TYPES[e.k].icon })), ...BOSS_DEX.map((b, i) => ({ ...b, boss:i + 1, from:'보스 ' + (i + 1) }))];
 function dexHp(e, t) {   // spawnEnemy 의 체력 증가식과 같은 공식 (스킬 레벨 보정 제외)
-  const late = Math.max(0, t - 240), sc = (e.big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + Math.max(0, t - 480) / 400);
+  const late = Math.max(0, t - 240), sc = (e.big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + Math.max(0, t - 420) / 300);
   return ENEMY_TYPES[e.k].hp * sc;
 }
 function openBest() { bestFrom = state === 'play' ? 'pause' : state; state = 'bestiary'; bsScroll = 0; bestSel = null; }
