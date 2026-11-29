@@ -212,7 +212,11 @@ async function deleteAccount(pw) {
 }
 function logOut() { persist(); try { localStorage.removeItem(SESSION_KEY); } catch (e) {} loadSave(); }
 loadSave();
-function applyMapNames(m) { UPGRADES.scroll.name = m === 2 ? '마도서' : '닌자 스크롤'; UPGRADES.scroll.evo.name = m === 2 ? '대마도서' : '비전서'; }
+function applyMapNames(m) {
+  const two = m === 2;
+  UPGRADES.scroll.name = two ? '마도서' : '닌자 스크롤'; UPGRADES.scroll.icon = two ? 'tome' : 'scroll';
+  UPGRADES.scroll.evo.name = two ? '검은 책' : '비전서'; UPGRADES.scroll.evo.icon = two ? 'blackBook' : 'book';
+}
 let MAPID = 1;   // 현재 플레이 맵: 1 초원, 2 붉은 고원
 const COMMON_SKILLS = ['boots', 'scroll', 'heart', 'clock', 'magnet', 'dmgup'];   // 두 맵 공통 보조 스킬
 const inMap = (k, m) => COMMON_SKILLS.includes(k) || (UPGRADES[k].map || 1) === m;
@@ -262,7 +266,7 @@ const UPGRADES = {
               evo:{ name:'기절 음파',     icon:'sonicEvo', desc:'음파에 맞은 적이 0.5초간 경직된다' } },
   fireball: { name:'파이어볼', map:2, icon:'fireball', desc: l => l===0 ? '범위 피해를 주는 불덩이를 쏜다' : '피해·폭발 범위·쿨타임 향상',
               evo:{ name:'인페르노 볼',   icon:'fireballEvo', desc:'거대한 불덩이를 땅에 던진다. 굴러가며 불길을 남기고 대량의 피해를 준다' } },
-  golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 주기적으로 소환한다. 체력이 있고 적을 유인한다' : '골렘 수·크기·피해·체력 증가, 소환 간격 감소',
+  golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 일정 시간마다 소환한다. 체력이 있고 적을 유인한다' : '크기·피해·체력 증가, 소환 간격 감소(골렘이 더 많아짐)',
               evo:{ name:'대지 골렘',     icon:'golemEvo', desc:'거대한 대지 골렘이 영구히 유지되며 강력한 광범위 공격을 한다' } },
   emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '여러 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
               evo:{ name:'연쇄 전자기장', icon:'emfieldEvo', desc:'맞은 적과 인접한 적에게 번개가 연쇄하며 경직·피해를 준다' } },
@@ -486,7 +490,7 @@ function director(dt) {
   }
   const bossAlive = enemies.some(e => e.boss);
   if (!bossAlive) bossT -= dt;                          // 보스가 살아있는 동안은 다음 보스 타이머 정지
-  if (!bossAlive && bossT <= 0 && bossN < 5) spawnBoss(++bossN);   // 첫 보스 3분, 이후 보스 처치 5분 뒤
+  if (!bossAlive && bossT <= 0 && bossN < 5) spawnBoss(++bossN);   // 첫 보스 3분, 이후 보스 처치 3분 뒤
   warlordT -= dt;                                  // 6분 40초~: 워로드, 10분~: 콜로서스
   if (time > 400 && warlordT <= 0) { warlordT = Math.max(15, 40 - (time - 400) / 20); spawnEnemy('warlord'); }
   colossusT -= dt;
@@ -513,7 +517,7 @@ function killEnemy(e) {
     items.push({ x:e.x, y:e.y, kind:'chest' }, { x:e.x + 50, y:e.y, kind:'meat' }, { x:e.x - 50, y:e.y, kind:'magnet' });
     banner = 2.5; bannerTxt = `${e.name} 처치!`;
     ebullets = []; hazards = [];
-    bossT = 300;                       // 처치 5분 뒤 다음 보스
+    bossT = 180;                       // 처치 3분 뒤 다음 보스
     if (e.final) victory();
     for (let i = 0; i < 30; i++) particles.push({ x:e.x, y:e.y, vx:rand(-220,220), vy:rand(-220,220), t:0.7, c:'#fc4' });
     return;
@@ -638,16 +642,16 @@ function fireFireball() {
   return true;
 }
 // 3. 흙골렘: 주기적으로 소환, 체력이 있고 적을 유인. MAX 대지 골렘: 영구 유지, 강력한 광역 공격
-const golemMax = lv => lv >= 7 ? 1 : 1 + Math.floor(lv / 2);
+const GOLEM_CAP = 10;   // 동시에 존재할 수 있는 최대 골렘 (렉 방지)
 function updateGolems(dt) {
   const lv = lvl('golem'); if (!lv) { M2.golems = []; return; }
   const evo = lv >= 7;
   if (evo && !M2.golems.some(g => g.evo)) { M2.golems = [{ evo:true, x:P.x + 60, y:P.y, r:48, hp:1, maxHp:1, atk:0.5, face:1 }]; ring(P.x, P.y, 120, '#a16207'); }
   P.cd.golem -= dt;
-  if (!evo && P.cd.golem <= 0 && M2.golems.length < golemMax(lv)) {
+  if (!evo && P.cd.golem <= 0 && M2.golems.length < GOLEM_CAP) {   // 살아있는 골렘과 상관없이 일정 시간마다 소환
     const a = rand(0, 6.28), g = { x:P.x + Math.cos(a)*80, y:P.y + Math.sin(a)*80, r:15 + 2*lv, hp:150 + 90*lv, maxHp:150 + 90*lv, atk:0.3, face:1 };
     M2.golems.push(g); ring(g.x, g.y, g.r*2, '#a16207');
-    P.cd.golem = (8 - 0.7*lv) * cdMul();
+    P.cd.golem = (6 - 0.6*lv) * cdMul();
   }
   for (const g of M2.golems) {
     const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < 420*420);
@@ -753,10 +757,10 @@ function poisonEnemy(e, dps, dur) { e.psn = Math.max(e.psn || 0, dur); e.pdps = 
 function emitPoison() {
   const lv = lvl('poison');
   if (lv >= 7) {
-    for (let i = 0; i < 2; i++) { const a = rand(0, 6.28); M2.clouds.push({ x:P.x + Math.cos(a)*100, y:P.y + Math.sin(a)*100, r:160, t:7, vx:0, vy:0 }); }
+    for (let i = 0; i < 2; i++) { const a = rand(0, 6.28); M2.clouds.push({ x:P.x + Math.cos(a)*100, y:P.y + Math.sin(a)*100, r:250, t:7, vx:0, vy:0 }); }
     return true;
   }
-  const R = 120 + 20*lv; if (!nearest(P, enemies, R + 60)) return false;
+  const R = 190 + 32*lv; if (!nearest(P, enemies, R + 60)) return false;
   for (const e of enemies) if (dist2(P, e) < (R + e.r)**2) poisonEnemy(e, 8 + 6*lv, 3 + 0.5*lv);
   M2.clouds.push({ x:P.x, y:P.y, r:R, t:0.9, burst:true });
   return true;
@@ -1922,6 +1926,25 @@ function brick0() {
 }
 
 Object.assign(ICONS, {
+  tome() {   // 마도서: 두꺼운 가죽 장정 + 마법진 + 걸쇠
+    sh('#4c1d95', () => poly([[-.72,-.9],[.7,-.9],[.7,.9],[-.72,.9]]));
+    sh('#2e1065', () => poly([[-.72,-.9],[-.46,-.9],[-.46,.9],[-.72,.9]]), .07);
+    sh('#fef3c7', () => poly([[.7,-.78],[.86,-.72],[.86,.8],[.7,.9]]), .06);
+    sh('#7c3aed', () => circ(.12, 0, .44), .06); sh('#fde047', () => poly(starPts(5, .34, .15, -Math.PI/2)), .04);
+    ctx.save(); ctx.translate(.12, 0); sh('#fde047', () => poly(starPts(5, .3, .13, -Math.PI/2)), .04); ctx.restore();
+    sh('#d97706', () => poly([[.5,-.14],[.92,-.14],[.92,.14],[.5,.14]]), .06);
+    [[-.34,-.74],[.52,-.74],[-.34,.74],[.52,.74]].forEach(([x,y]) => sh('#fbbf24', () => circ(x, y, .08), .03));
+  },
+  blackBook() {   // 검은 책: 검은 장정 + 붉은 눈
+    ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 18;
+    sh('#0a0a0a', () => poly([[-.72,-.9],[.7,-.9],[.7,.9],[-.72,.9]])); ctx.shadowBlur = 0;
+    sh('#27272a', () => poly([[-.72,-.9],[-.46,-.9],[-.46,.9],[-.72,.9]]), .07);
+    sh('#a1a1aa', () => poly([[.7,-.78],[.86,-.72],[.86,.8],[.7,.9]]), .06);
+    sh('#fafafa', () => ell(.12, 0, .46, .28), .06); sh('#dc2626', () => circ(.12, 0, .2), .05); sh('#000', () => ell(.12, 0, .05, .17), .02);
+    [[-.34,-.74],[.52,-.74],[-.34,.74],[.52,.74]].forEach(([x,y]) => sh('#7c3aed', () => poly([[x,y-.12],[x+.1,y],[x,y+.12],[x-.1,y]]), .03));
+  },
+});
+Object.assign(ICONS, {
   golemEvo() { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 16; ICONS.golem(); ctx.shadowBlur = 0; sh('#65a30d', () => poly([[-.5,-.75],[-.2,-1.05],[0,-.8],[.2,-1.05],[.5,-.75]]), .07); sh('#fde047', () => circ(0, .15, .16), .05); },
   railgun() { sh('#0f172a', () => circ(0, 0, .95)); sh('#64748b', () => poly([[-.75,.45],[-.45,.75],[.35,-.05],[.05,-.35]])); sh('#22d3ee', () => poly([[.1,-.3],[.3,-.1],[.85,-.65],[.65,-.85]]), .07); sh('#334155', () => circ(-.5, .5, .22), .06); },
   railgunEvo() { ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 16; sh('#1e1b4b', () => circ(0, 0, .95)); ctx.shadowBlur = 0; for (let i = 0; i < 8; i++) { ctx.save(); ctx.rotate(i*Math.PI/4); sh('#c4b5fd', () => poly([[-.07,-.2],[.07,-.2],[.1,-.92],[-.1,-.92]]), .03); ctx.restore(); } sh('#fff', () => circ(0, 0, .22), .06); },
@@ -2481,8 +2504,8 @@ function drawEvoFX() {
     ctx.restore();
   }
   if (lvl('scroll') >= 7) {                      // 비전서: 공전하는 책
-    ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10;
-    for (let i = 0; i < 3; i++) { const a = time*2.2 + i*Math.PI*2/3; icon('book', P.x + Math.cos(a)*54, P.y + Math.sin(a)*54 - 4, 22); }
+    ctx.shadowColor = MAPID === 2 ? '#a855f7' : '#fde047'; ctx.shadowBlur = 10;
+    for (let i = 0; i < 3; i++) { const a = time*2.2 + i*Math.PI*2/3; icon(MAPID === 2 ? 'blackBook' : 'book', P.x + Math.cos(a)*54, P.y + Math.sin(a)*54 - 4, 22); }
     ctx.shadowBlur = 0;
   }
   if (lasers.some(l => l.evo)) {                 // 회전 레이저: 중심 코어
@@ -2842,7 +2865,7 @@ const EQUIP = [
 ].map(e => ({ ...e, store:'up' }));
 const EQUIP2_NAMES = { armor:'흑요석 갑옷', vitality:'고원의 생명력', power:'증폭 핵', swift:'부유 장화', learn:'고대 기록', greed:'광맥 탐지', revive:'재의 부적' };
 const EQUIP2 = EQUIP.map(e => ({ ...e, name:EQUIP2_NAMES[e.id], store:'up2' }));   // 2번 맵 장비 (따로 성장)
-const AFFINITY = (m = 1) => WEAPON_KEYS.filter(k => k !== 'dmgup' && inMap(k, m)).map(k => ({ id:k, name:k === 'scroll' ? (m === 2 ? '마도서' : '닌자 스크롤') : UPGRADES[k].name, icon:UPGRADES[k].icon, desc:'레벨업 시 등장 확률 증가', max:10, cost:l => 1500*(l+1), store:'aff', label:'등장 확률', fmt:l => '+' + 20*l + '%' }));
+const AFFINITY = (m = 1) => WEAPON_KEYS.filter(k => k !== 'dmgup' && inMap(k, m)).map(k => ({ id:k, name:k === 'scroll' ? (m === 2 ? '마도서' : '닌자 스크롤') : UPGRADES[k].name, icon:k === 'scroll' ? (m === 2 ? 'tome' : 'scroll') : UPGRADES[k].icon, desc:'레벨업 시 등장 확률 증가', max:10, cost:l => 1500*(l+1), store:'aff', label:'등장 확률', fmt:l => '+' + 20*l + '%' }));
 
 const CHARS = [
   { id:'ninja',    name:'닌자',        icon:'ninja',     start:'kunai',     cost:0,    desc:'균형 잡힌 기본 캐릭터' },
@@ -2999,14 +3022,14 @@ const SKILL_STATS = {
   fireball: l => l >= 7 ? [['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.6, 'cd']]
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
-                          : [['최대 골렘 수', golemMax(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 8 - 0.7*l, 'cd']],
+                          : [['최대 동시 골렘', 10, '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 6 - 0.6*l, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '인접한 적' : '없음']],
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', l >= 7 ? 3 : 3.2 - 0.25*l, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
                           : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
   frost:    l => [['오라 반경', l >= 7 ? 250 : 90 + 20*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 75 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음']],
-  poison:   l => l >= 7 ? [['독구름', 2, '개'], ['중독 피해(초당)', 60, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 5, 'cd']]
-                          : [['방출 반경', 120 + 20*l, ''], ['중독 피해(초당)', 8 + 6*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
+  poison:   l => l >= 7 ? [['독구름', 2, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 60, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 5, 'cd']]
+                          : [['방출 반경', 190 + 32*l, ''], ['중독 피해(초당)', 8 + 6*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
   halluc:   l => [['범위(반경)', l >= 7 ? 420 : 150 + 35*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
   firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.4, 'cd']]
                           : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
@@ -3096,8 +3119,14 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.1.1';
+const VERSION = '2.2.0';
 const CHANGELOG = [
+  { v:'2.2.0', date:'2026-11-29', items:[
+    '두 맵 모두: 첫 보스(3분) 이후에는 앞 보스 처치 3분 뒤에 다음 보스 등장',
+    '붉은 고원: 마도서 그림 변경, 최대 레벨 이름 "검은 책" (그림도 변경)',
+    '독가스 범위 대폭 증가',
+    '흙골렘: 죽기를 기다리지 않고 일정 시간마다 소환 (최대 동시 10기)',
+  ] },
   { v:'2.1.1', date:'2026-11-28', items:[
     '뱀파이어 샷: 다른 스킬 3개를 만렙 찍은 뒤에는 처치하지 않고 맞히기만 해도 체력 2 회복',
     '독 슬라임: 동시 최대 8마리, 서로 흩어지고 사격 거리가 제각각',
@@ -3363,7 +3392,7 @@ function drawBestiary() {
     text(e.boss ? '보스 ' + e.boss + ' / 5' : '일반 적', x + 118, y + 80, 15, '#e0a0a0', 'left');
     let yy = y + 128;
     if (e.boss) {
-      const hp = 21000 * e.mul, rows2 = [['기본 체력', Math.round(hp)], ['접촉 피해(기본)', 30 + e.boss * 8], ['이동속도', 55 + e.boss * 4], ['출현', e.boss === 1 ? '3분' : '앞 보스 처치 5분 후']];
+      const hp = 21000 * e.mul, rows2 = [['기본 체력', Math.round(hp)], ['접촉 피해(기본)', 30 + e.boss * 8], ['이동속도', 55 + e.boss * 4], ['출현', e.boss === 1 ? '3분' : '앞 보스 처치 3분 후']];
       yy = statGrid(rows2, null, true, x + 22, yy, cwm - 44) + 8;
       yy = wrapText('스킬을 많이 모을수록 체력이 더 늘어납니다 (스킬 레벨 합 10 초과분당 +3.5%).', x + 22, yy + 4, cwm - 44, 19, '#d4a8a8');
     } else {
