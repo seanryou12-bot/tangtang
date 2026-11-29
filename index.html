@@ -218,6 +218,7 @@ function applyMapNames(m) {
   UPGRADES.scroll.evo.name = two ? '검은 책' : '비전서'; UPGRADES.scroll.evo.icon = two ? 'blackBook' : 'book';
 }
 let MAPID = 1;   // 현재 플레이 맵: 1 초원, 2 붉은 고원
+const affKey = (k, m) => k === 'scroll' && m === 2 ? 'scroll2' : k;   // 마도서의 상점 확률은 닌자 스크롤과 따로 저장
 const COMMON_SKILLS = ['boots', 'scroll', 'heart', 'clock', 'magnet', 'dmgup'];   // 두 맵 공통 보조 스킬
 const inMap = (k, m) => COMMON_SKILLS.includes(k) || (UPGRADES[k].map || 1) === m;
 const upLv = id => ((MAPID === 2 ? SAVE.up2 : SAVE.up) || {})[id] || 0;
@@ -268,7 +269,7 @@ const UPGRADES = {
               evo:{ name:'인페르노 볼',   icon:'fireballEvo', desc:'거대한 불덩이를 땅에 던진다. 굴러가며 불길을 남기고 대량의 피해를 준다' } },
   golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 일정 시간마다 소환한다. 체력이 있고 적을 유인한다' : '크기·피해·체력 증가, 소환 간격 감소(골렘이 더 많아짐)',
               evo:{ name:'대지 골렘',     icon:'golemEvo', desc:'거대한 대지 골렘이 영구히 유지되며 강력한 광범위 공격을 한다' } },
-  emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '여러 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
+  emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '적이 있는 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
               evo:{ name:'연쇄 전자기장', icon:'emfieldEvo', desc:'맞은 적과 인접한 적에게 번개가 연쇄하며 경직·피해를 준다' } },
   railgun:  { name:'전자포',   map:2, icon:'railgun', desc: l => l===0 ? '적이 많은 방향으로 관통 레이저를 쏜다' : '굵기·피해·쿨타임 향상',
               evo:{ name:'초전자포',      icon:'railgunEvo', desc:'8방향으로 거대한 레이저를 발사한다' } },
@@ -346,7 +347,7 @@ const calcMaxHp = () => 100 + 5 * (P.level - 1) + 10 * upLv('vitality') + 100 * 
 function openLevelUp() {
   const pool = WEAPON_KEYS.filter(k => inMap(k, MAPID) && (k === 'dmgup' ? maxedCount() >= 5 : P.w[k] < MAXLV)), picks = [];
   while (picks.length < 3 && pool.length) {                       // 가중치 추첨 (상점 '스킬 확률')
-    const ws = pool.map(k => 1 + 0.2 * (SAVE.aff[k] || 0));
+    const ws = pool.map(k => 1 + 0.2 * (SAVE.aff[affKey(k, MAPID)] || 0));
     let r = Math.random() * ws.reduce((a, b) => a + b, 0), i = 0;
     for (; i < pool.length; i++) { r -= ws[i]; if (r <= 0) break; }
     picks.push(pool.splice(Math.min(i, pool.length - 1), 1)[0]);
@@ -674,10 +675,12 @@ function updateGolems(dt) {
 // 4. 전자기장: 여러 방향의 번개 줄기, 경직+피해. MAX 연쇄 전자기장: 인접한 적에게 연쇄
 function castArcs() {
   const lv = lvl('emfield'), evo = lv >= 7, n = evo ? 8 : 6, len = evo ? 340 : 130 + 28*lv, w = evo ? 30 : 7 + 3*lv, dmg = evo ? 70 : 14 + 7*lv;
-  if (!nearest(P, enemies, len + 60)) return false;
-  const off = rand(0, 6.28), hit = new Set();
-  for (let i = 0; i < n; i++) {
-    const a = off + i * Math.PI * 2 / n;
+  const targets = byDist(len + 60); if (!targets.length) return false;
+  const dirs = [];   // 가까운 적부터, 서로 다른 방향을 골라 뻗음
+  for (const e of targets) { if (dirs.length >= n) break; const a = Math.atan2(e.y - P.y, e.x - P.x); if (dirs.every(q => Math.abs(angDiff(a, q)) > 0.3)) dirs.push(a); }
+  for (let i = 0; dirs.length < n && i < n * 2; i++) { const e = targets[i % targets.length]; dirs.push(Math.atan2(e.y - P.y, e.x - P.x) + rand(-0.18, 0.18)); }   // 남는 줄기는 적 쪽에 추가
+  const hit = new Set();
+  for (const a of dirs) {
     arcs.push({ from:null, x1:P.x + Math.cos(a)*len, y1:P.y + Math.sin(a)*len, t:0.18, evo, w });
     for (const e of enemies) if (e.hp > 0 && !hit.has(e) && onLine(e, P.x, P.y, a, len, w)) { hit.add(e); damageEnemy(e, dmg, 0, 0); stunEnemy(e, 0.3); }
   }
@@ -776,7 +779,7 @@ function updateClouds(dt) {
 }
 // 9. 환각음파: 환각에 빠진 적끼리 서로 공격. MAX 마인드 위시: 환각 적이 정상 적을 공격
 function emitHalluc() {
-  const lv = lvl('halluc'), evo = lv >= 7, R = evo ? 420 : 150 + 35*lv;
+  const lv = lvl('halluc'), evo = lv >= 7, R = evo ? 650 : 270 + 50*lv;
   const list = enemies.filter(e => !e.boss && dist2(P, e) < (R + e.r)**2); if (!list.length) return false;
   for (const e of list) {
     if (evo && Math.random() < 0.5) continue;   // 마인드 위시: 공격 대상(정상 적)이 남도록 절반만
@@ -2865,7 +2868,7 @@ const EQUIP = [
 ].map(e => ({ ...e, store:'up' }));
 const EQUIP2_NAMES = { armor:'흑요석 갑옷', vitality:'고원의 생명력', power:'증폭 핵', swift:'부유 장화', learn:'고대 기록', greed:'광맥 탐지', revive:'재의 부적' };
 const EQUIP2 = EQUIP.map(e => ({ ...e, name:EQUIP2_NAMES[e.id], store:'up2' }));   // 2번 맵 장비 (따로 성장)
-const AFFINITY = (m = 1) => WEAPON_KEYS.filter(k => k !== 'dmgup' && inMap(k, m)).map(k => ({ id:k, name:k === 'scroll' ? (m === 2 ? '마도서' : '닌자 스크롤') : UPGRADES[k].name, icon:k === 'scroll' ? (m === 2 ? 'tome' : 'scroll') : UPGRADES[k].icon, desc:'레벨업 시 등장 확률 증가', max:10, cost:l => 1500*(l+1), store:'aff', label:'등장 확률', fmt:l => '+' + 20*l + '%' }));
+const AFFINITY = (m = 1) => WEAPON_KEYS.filter(k => k !== 'dmgup' && inMap(k, m)).map(k => ({ id:affKey(k, m), name:k === 'scroll' ? (m === 2 ? '마도서' : '닌자 스크롤') : UPGRADES[k].name, icon:k === 'scroll' ? (m === 2 ? 'tome' : 'scroll') : UPGRADES[k].icon, desc:'레벨업 시 등장 확률 증가', max:10, cost:l => 1500*(l+1), store:'aff', label:'등장 확률', fmt:l => '+' + 20*l + '%' }));
 
 const CHARS = [
   { id:'ninja',    name:'닌자',        icon:'ninja',     start:'kunai',     cost:0,    desc:'균형 잡힌 기본 캐릭터' },
@@ -3030,7 +3033,7 @@ const SKILL_STATS = {
   frost:    l => [['오라 반경', l >= 7 ? 250 : 90 + 20*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 75 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음']],
   poison:   l => l >= 7 ? [['독구름', 2, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 60, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 5, 'cd']]
                           : [['방출 반경', 190 + 32*l, ''], ['중독 피해(초당)', 8 + 6*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
-  halluc:   l => [['범위(반경)', l >= 7 ? 420 : 150 + 35*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
+  halluc:   l => [['범위(반경)', l >= 7 ? 650 : 270 + 50*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
   firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.4, 'cd']]
                           : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
   curse:    l => [['지속 피해(매초)', l >= 7 ? 40 : 3 + 3*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 100 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
@@ -3119,8 +3122,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const CHANGELOG = [
+  { v:'2.2.1', date:'2026-11-29', items:[
+    '전자기장: 번개 줄기가 적이 있는 방향으로 뻗음',
+    '고원 상점의 마도서 확률을 닌자 스크롤과 분리 (0부터 시작)',
+    '환각음파 범위 확대',
+  ] },
   { v:'2.2.0', date:'2026-11-29', items:[
     '두 맵 모두: 첫 보스(3분) 이후에는 앞 보스 처치 3분 뒤에 다음 보스 등장',
     '붉은 고원: 마도서 그림 변경, 최대 레벨 이름 "검은 책" (그림도 변경)',
