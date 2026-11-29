@@ -270,7 +270,7 @@ const UPGRADES = {
   golem:    { name:'흙골렘',   map:2, icon:'golem', desc: l => l===0 ? '흙골렘을 일정 시간마다 소환한다. 체력이 있고 적을 유인한다' : '최대 골렘 수 +1, 크기·피해·체력 증가, 소환 간격 감소',
               evo:{ name:'대지 골렘',     icon:'golemEvo', desc:'거대한 대지 골렘이 영구히 유지되며 강력한 광범위 공격을 한다' } },
   emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '적이 있는 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
-              evo:{ name:'연쇄 전자기장', icon:'emfieldEvo', desc:'맞은 적과 인접한 적에게 번개가 연쇄하며 경직·피해를 준다' } },
+              evo:{ name:'연쇄 전자기장', icon:'emfieldEvo', desc:'맞은 적에게서 가까운 적들로 번개가 계속 퍼져나가며 경직·피해를 준다' } },
   railgun:  { name:'전자포',   map:2, icon:'railgun', desc: l => l===0 ? '적이 많은 방향으로 관통 레이저를 쏜다' : '굵기·피해·쿨타임 향상',
               evo:{ name:'초전자포',      icon:'railgunEvo', desc:'8방향으로 거대한 레이저를 발사한다' } },
   palm:     { name:'장풍',     map:2, icon:'palm', desc: l => l===0 ? '강하게 밀어내는 장풍을 쏜다' : '장풍 개수·밀어내기·피해·범위 향상',
@@ -288,7 +288,7 @@ const UPGRADES = {
   gravity:  { name:'중력탄',   map:2, icon:'gravity', desc: l => l===0 ? '적을 끌어모으는 중력탄. 중심에 가까울수록 피해가 크다' : '중력탄 수·피해·쿨타임·범위 향상',
               evo:{ name:'중력장',        icon:'gravityEvo', desc:'플레이어 주위 6곳에 중력장이 열려 적을 모으고 강력한 피해를 준다' } },
   holysword:{ name:'신성한 검', map:2, icon:'holySword', desc: l => l===0 ? '일정 시간마다 거대한 검이 하늘에서 떨어진다. 맞은 적 하나당 체력 10 회복' : '크기·범위·피해·회복량 증가, 쿨타임 감소',
-              evo:{ name:'산달폰',        icon:'sandalphon', desc:'보라색 줄기로 장식된 거대한 검이 주위를 회전하며 적을 썰고, 공격할 때마다 체력 5 회복' } },
+              evo:{ name:'산달폰',        icon:'sandalphon', desc:'보라색 줄기로 장식된 거대한 검이 주위를 회전하며 적을 썰고, 공격할 때마다 체력 3 회복' } },
   dmgup:    { name:'공격력 강화', icon:'powerup', desc: l => l===0 ? '모든 공격력 +5% (레벨 제한 없음)' : '모든 공격력 +5% 추가', evo:null },
   soccer:   { name:'축구공',     icon:'ball', desc: l => l===0 ? '적들 사이를 튕겨 다니는 축구공을 찬다' : '레벨마다 공 +1개, 공 크기·튕기는 횟수·피해 증가',
               evo:{ name:'불꽃 슈팅',   icon:'ballEvo', desc:'불타는 거대 축구공 6개가 15번씩 튕기며 폭발한다' } },
@@ -698,11 +698,13 @@ function castArcs() {
   }
   if (evo) {
     const queue = [...hit];
-    for (let q = 0; q < queue.length && hit.size < 80; q++) {
+    for (let q = 0; q < queue.length && hit.size < 120; q++) {   // 가까운 적(인접하지 않아도)에게 전기가 퍼져나감
       const e = queue[q];
-      for (const o of enemies) if (o.hp > 0 && !hit.has(o) && dist2(e, o) < 110*110 && hit.size < 80) {
+      const next = enemies.filter(o => o.hp > 0 && !hit.has(o) && dist2(e, o) < 260*260).sort((a, b) => dist2(e, a) - dist2(e, b)).slice(0, 3);
+      for (const o of next) {
+        if (hit.size >= 120) break;
         hit.add(o); queue.push(o); damageEnemy(o, dmg * 0.7, 0, 0); stunEnemy(o, 0.3);
-        arcs.push({ from:{ x:e.x, y:e.y }, x1:o.x, y1:o.y, t:0.18, evo, w:8 });
+        arcs.push({ from:{ x:e.x, y:e.y }, x1:o.x, y1:o.y, t:0.18, evo, w:9 });
       }
     }
   }
@@ -901,17 +903,17 @@ function updateSwords(dt) {
   }
   M2.swords = M2.swords.filter(w => w.stay > 0);
   if (lvl('holysword') >= 7) {              // 산달폰: 회전하는 거대한 검
-    P.sAng = (P.sAng || 0) + dt * 2.8; P.sHits = P.sHits || new Map();
+    P.sAng = (P.sAng || 0) + dt * 4.6; P.sHits = P.sHits || new Map();
     let healed = 0;
-    for (const e of enemies) if (e.hp > 0 && onLine(e, P.x, P.y, P.sAng, SANDAL_LEN, 56) && time - (P.sHits.get(e) || -9) > 0.5) {
-      P.sHits.set(e, time); damageEnemy(e, 170, -Math.sin(P.sAng)*220, Math.cos(P.sAng)*220); healed += 5;
+    for (const e of enemies) if (e.hp > 0 && onLine(e, P.x, P.y, P.sAng, SANDAL_LEN, 82) && time - (P.sHits.get(e) || -9) > 0.35) {
+      P.sHits.set(e, time); damageEnemy(e, 170, -Math.sin(P.sAng)*220, Math.cos(P.sAng)*220); healed += 3;
       particles.push({ x:e.x, y:e.y, vx:rand(-120,120), vy:rand(-120,120), t:0.25, c:'#d8b4fe' });
     }
     if (healed) vampHeal(healed, true);
     if (P.sHits.size > 600) P.sHits.clear();
   }
 }
-const SANDAL_LEN = 260;
+const SANDAL_LEN = 370;
 function drawBlade(len, evo) {              // 원점(손잡이)에서 +x 방향으로 뻗는 검
   const w = len * (evo ? 0.11 : 0.16), g0 = len * 0.2;
   ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = OUT;
@@ -1014,7 +1016,6 @@ function drawMap2Top() {
   }
   if (lvl('holysword') >= 7) {
     ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.sAng || 0);
-    ctx.strokeStyle = 'rgba(192,132,252,.35)'; ctx.lineWidth = 26; ctx.beginPath(); ctx.arc(0, 0, SANDAL_LEN*0.75, -0.9, -0.1); ctx.stroke();
     ctx.translate(26, 0); drawBlade(SANDAL_LEN - 26, true); ctx.restore();
   }
   for (const g of M2.golems) {
@@ -2072,7 +2073,7 @@ Object.assign(ICONS, {
   fireball() { sh('#ea580c', () => circ(.15, .15, .68)); sh('#ea580c', () => poly([[-.95,-.95],[.0,-.45],[-.45,0]]), .08); sh('#fbbf24', () => circ(.18, .18, .42), .05); ctx.fillStyle = '#fef9c3'; ctx.beginPath(); circ(.22, .22, .18); ctx.fill(); },
   fireballEvo() { ctx.shadowColor = '#f97316'; ctx.shadowBlur = 18; ctx.save(); ctx.translate(-.35, -.35); ctx.scale(.55, .55); flameShape('#dc2626', '#fb923c'); ctx.restore(); sh('#dc2626', () => circ(.12, .15, .75)); ctx.shadowBlur = 0; sh('#f97316', () => circ(.15, .18, .5), .05); sh('#fde047', () => circ(.18, .2, .24), .04); },
   emfield() { sh('#1e3a8a', () => circ(0, 0, .95)); sh('#93c5fd', () => poly([[.12,-.8],[-.4,.1],[-.05,.1],[-.2,.8],[.45,-.15],[.1,-.15],[.35,-.8]]), .08); },
-  emfieldEvo() { ctx.shadowColor = '#e879f9'; ctx.shadowBlur = 18; sh('#4a044e', () => circ(0, 0, .98)); ctx.shadowBlur = 0; for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate(i*Math.PI*2/3); sh('#f5d0fe', () => poly([[0,-.92],[-.2,-.4],[0,-.42],[-.08,.02],[.24,-.52],[.06,-.5],[.18,-.88]]), .05); ctx.restore(); } sh('#e879f9', () => circ(0, 0, .2), .05); },
+  emfieldEvo() { ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18; sh('#082f49', () => circ(0, 0, .98)); ctx.shadowBlur = 0; for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate(i*Math.PI*2/3); sh('#bae6fd', () => poly([[0,-.92],[-.2,-.4],[0,-.42],[-.08,.02],[.24,-.52],[.06,-.5],[.18,-.88]]), .05); ctx.restore(); } sh('#38bdf8', () => circ(0, 0, .2), .05); },
 });
 Object.assign(ICONS, {
   vampire() {
@@ -2809,7 +2810,7 @@ function drawWorld() {
     for (let i = 1; i < seg; i++) { const k = i / seg, j = (Math.random() - 0.5) * 22; ctx.lineTo(x0 + dx*k - dy/len*j, y0 + dy*k + dx/len*j); }
     ctx.lineTo(a.x1, a.y1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.shadowColor = a.evo ? '#e879f9' : '#60a5fa'; ctx.shadowBlur = 12; ctx.strokeStyle = a.evo ? '#c026d3' : '#3b82f6'; ctx.lineWidth = a.w || 6; ctx.stroke();
+    ctx.shadowColor = a.evo ? '#38bdf8' : '#60a5fa'; ctx.shadowBlur = a.evo ? 18 : 12; ctx.strokeStyle = a.evo ? '#2563eb' : '#3b82f6'; ctx.lineWidth = a.w || 6; ctx.stroke();
     ctx.shadowBlur = 0; ctx.strokeStyle = '#eff6ff'; ctx.lineWidth = Math.max(2, (a.w || 6) * 0.3); ctx.stroke();
   }
   for (const bo of bolts) {
@@ -3127,7 +3128,7 @@ const SKILL_STATS = {
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
                           : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
-  emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '인접한 적' : '없음']],
+  emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '가까운 적(260 이내)' : '없음']],
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', l >= 7 ? 3 : 3.2 - 0.25*l, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
                           : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
@@ -3140,7 +3141,7 @@ const SKILL_STATS = {
   curse:    l => [['지속 피해(매초)', l >= 7 ? 40 : 3 + 3*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 100 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
   gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 105, '']]
                           : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
-  holysword:l => l >= 7 ? [['검 길이', 260, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 5, ''], ['재타격 간격', 0.5, '초']]
+  holysword:l => l >= 7 ? [['검 길이', 370, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.35, '초']]
                           : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
   dmgup:    l => [['모든 공격력 증가', 5*l, '%']],
 };
@@ -3225,8 +3226,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.3.0';
+const VERSION = '2.3.1';
 const CHANGELOG = [
+  { v:'2.3.1', date:'2026-11-29', items:[
+    '산달폰: 크기·회전 속도 증가, 타격당 회복 3, 검 뒤의 회전 잔상 제거',
+    '연쇄 전자기장: 가까운 적들로 계속 퍼져나가고 파란색으로 변경',
+  ] },
   { v:'2.3.0', date:'2026-11-29', items:[
     '붉은 고원 새 스킬 "신성한 검" (최대 레벨 "산달폰")',
     '환각 상태의 적은 플레이어 스킬에 당하지 않음',
