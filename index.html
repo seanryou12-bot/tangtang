@@ -630,7 +630,7 @@ function reviveWithGold() {            // 50골드로 부활 (판당 1회)
   if (!canPayRevive()) return;
   SAVE.gold -= REVIVE_COST; persist();
   P.ended = false; P.paidRevive = true; P.eaten = false;
-  if (P.ps && P.ps.mode === 'beast') { P.ps.x = P.x + 700; P.ps.chase = -2; }
+  if (P.ps && P.ps.mode === 'beast') { P.ps.x = P.x + 700; P.ps.grace = 2; }
   P.hp = P.maxHp; P.inv = 2.5; P.hurtT = 0;
   for (const e of enemies) {
     const d = Math.hypot(e.x - P.x, e.y - P.y) || 1;
@@ -1077,33 +1077,29 @@ function endHunt() {
 }
 function updateDevourer(dt, s, alive) {                  // 숨겨진 8레벨: 잔혹한 포식자
   s.bite -= dt; s.mouth += dt;
-  const seen = alive.filter(e => dist2(P, e) < DEVOUR_RANGE**2);   // 화면 크기와 무관, 플레이어 주위만
   const go = (tx, ty, v) => { const d = Math.hypot(tx - s.x, ty - s.y) || 1, step = Math.min(d, v*dt); s.x += (tx - s.x)/d*step; s.y += (ty - s.y)/d*step; if (d > 4) s.a = Math.atan2(ty - s.y, tx - s.x); };
-  if (seen.length) {
-    s.chase = 0;
-    if (!s.tg || s.tg.hp <= 0 || !seen.includes(s.tg)) s.tg = nearest(s, seen, 1e9);
-    if (s.tg) go(s.tg.x, s.tg.y, DEVOUR_SPEED);
-    for (const e of alive) {
-      if (e.hp <= 0 || dist2(s, e) > (DEVOUR_R + e.r)**2) continue;
-      if (e.boss) { if (s.bite > 0) continue; s.bite = 0.35; damageEnemy(e, 600); }   // 보스는 통째로 못 삼키고 물어뜯는다
-      else { e.hp = 0; floaters.push({ x:e.x, y:e.y - e.r, txt:'냠', t:0.4 }); }
-      for (let i = 0; i < 4; i++) particles.push({ s:rand(3,6), x:e.x, y:e.y, vx:rand(-140,140), vy:rand(-140,140), t:0.35, c:'#000' });
-    }
-  } else {                                               // 먹을 적이 없으면 플레이어를 노린다
-    s.tg = null;
-    s.chase += dt;
-    if (s.chase > 0.8) {
-      go(P.x, P.y, speedOf() * DEVOUR_CHASE);
-      if (dist2(s, P) < (P.r + 24)**2) { P.hp = 0; P.eaten = true; state = 'over'; endRun(); }   // 먹히면 부활 없이 게임 오버
-    } else go(s.x + Math.cos(time*3)*60, s.y + Math.sin(time*3)*60, 200);
+  // 가장 가까운 대상을 먹는다 (적이든 플레이어든). 변신·부활 직후 grace 동안은 플레이어를 노리지 않음
+  s.grace -= dt;
+  const prey = nearest(s, alive, 1e9);
+  const wantP = s.grace <= 0 && (!prey || dist2(s, P) < dist2(s, prey));
+  if (wantP) {
+    go(P.x, P.y, speedOf() * DEVOUR_CHASE);
+    if (dist2(s, P) < (P.r + 24)**2) { P.hp = 0; P.eaten = true; state = 'over'; endRun(); }   // 먹히면 부활 없이 게임 오버
+  } else if (prey) go(prey.x, prey.y, DEVOUR_SPEED);
+  else go(s.x + Math.cos(time*3)*60, s.y + Math.sin(time*3)*60, 200);
+  for (const e of alive) {
+    if (e.hp <= 0 || dist2(s, e) > (DEVOUR_R + e.r)**2) continue;
+    if (e.boss) { if (s.bite > 0) continue; s.bite = 0.35; damageEnemy(e, 600); }   // 보스는 통째로 못 삼키고 물어뜯는다
+    else { e.hp = 0; floaters.push({ x:e.x, y:e.y - e.r, txt:'냠', t:0.4 }); }
+    for (let i = 0; i < 4; i++) particles.push({ s:rand(3,6), x:e.x, y:e.y, vx:rand(-140,140), vy:rand(-140,140), t:0.35, c:'#000' });
   }
   particles.push({ s:rand(3,7), x:s.x + rand(-24,24), y:s.y + rand(-24,24), vx:0, vy:30, t:0.35, c:'#000' });
 }
-const DEVOUR_R = 52, DEVOUR_RANGE = 500, DEVOUR_SPEED = 420, DEVOUR_CHASE = 0.85;   // 입 크기, 사냥 반경, 속력, 추격 속력(플레이어 대비)
+const DEVOUR_R = 52, DEVOUR_SPEED = 420, DEVOUR_CHASE = 0.85;   // 입 크기, 속력, 추격 속력(플레이어 대비)
 function updateParasite(dt) {
   for (const q of M2.slashes) q.t -= dt; M2.slashes = M2.slashes.filter(q => q.t > 0);
   const lv = lvl('parasite'); if (!lv) { P.ps = null; return; }
-  if (lv >= 8) { updateDevourer(dt, P.ps || (P.ps = { x:P.x, y:P.y - 70, a:0, mode:'beast', bite:0, mouth:0, chase:-1.5, tg:null }), enemies.filter(e => e.hp > 0)); return; }
+  if (lv >= 8) { updateDevourer(dt, P.ps || (P.ps = { x:P.x, y:P.y - 70, a:0, mode:'beast', bite:0, mouth:0, grace:1.5 }), enemies.filter(e => e.hp > 0)); return; }
   if (P.huntT > 0) { P.huntT -= dt; P.inv = Math.max(P.inv, PARA_GRACE); if (P.huntT <= 0) endHunt(); }
   else if (P.huntCd > 0) P.huntCd -= dt;
   const hunting = lv === 7 && P.huntT > 0;
@@ -1237,8 +1233,8 @@ function drawDevourer(s) {                               // 새까만 뚱뚱한 
   for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {        // 다리 8개 (번갈아 움직임)
     const base = side * (0.65 + i*0.55), step = Math.sin(time*11 + i*Math.PI + (side > 0 ? Math.PI : 0)) * 0.18, a = base + step;
     const hx = Math.cos(base)*R*0.75, hy = Math.sin(base)*R*0.75;
-    const kx = Math.cos(a - side*0.12)*R*1.65, ky = Math.sin(a - side*0.12)*R*1.65;
-    const fx = Math.cos(a + (i < 2 ? -1 : 1)*side*0.2)*R*2.15, fy = Math.sin(a + (i < 2 ? -1 : 1)*side*0.2)*R*2.15;
+    const kx = Math.cos(a - side*0.12)*R*1.28, ky = Math.sin(a - side*0.12)*R*1.28;
+    const fx = Math.cos(a + (i < 2 ? -1 : 1)*side*0.2)*R*1.52, fy = Math.sin(a + (i < 2 ? -1 : 1)*side*0.2)*R*1.52;
     ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.stroke();
     ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
   }
@@ -2300,7 +2296,7 @@ function brick0() {
 
 Object.assign(ICONS, {
   parasite() { sh('#1c0a0e', () => circ(0, 0, .95)); ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.027, .027); drawParasiteBlade(); ctx.restore(); },
-  devourer() { ctx.strokeStyle = '#000'; ctx.lineWidth = .13; ctx.lineCap = 'round'; for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const y = -.45 + i*.3; ctx.beginPath(); ctx.moveTo(d*.3, y*.6); ctx.lineTo(d*.75, y - .25); ctx.lineTo(d*.98, y + .2); ctx.stroke(); } ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, .58, 0, 7); ctx.fill(); },
+  devourer() { ctx.strokeStyle = '#000'; ctx.lineWidth = .13; ctx.lineCap = 'round'; for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const y = -.45 + i*.3; ctx.beginPath(); ctx.moveTo(d*.3, y*.6); ctx.lineTo(d*.66, y - .14); ctx.lineTo(d*.8, y + .08); ctx.stroke(); } ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, .58, 0, 7); ctx.fill(); },
   parasiteEvo() { ctx.shadowColor = '#e11d48'; ctx.shadowBlur = 18; sh('#4c0519', () => circ(0, 0, .98)); ctx.shadowBlur = 0; ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.031, .031); drawParasiteBlade(); ctx.restore(); sh('#be123c', () => circ(.62, .55, .13), .05); sh('#be123c', () => circ(-.65, -.5, .1), .04); },
 });
 Object.assign(ICONS, {
@@ -3643,8 +3639,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.6.0';
+const VERSION = '2.6.1';
 const CHANGELOG = [
+  { v:'2.6.1', date:'2026-11-29', items:[
+    '숨겨진 요소 조정',
+  ] },
   { v:'2.6.0', date:'2026-11-29', items:[
     '붉은 고원 전용 적 15종: 화염·빙결·전격술사, 돌진하는 오거, 치유·광분 임프, 용암 거인 등',
     '적 도감에서 1번/2번 맵 전환',
