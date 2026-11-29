@@ -276,7 +276,7 @@ const UPGRADES = {
   palm:     { name:'장풍',     map:2, icon:'palm', desc: l => l===0 ? '강하게 밀어내는 장풍을 쏜다' : '장풍 개수·밀어내기·피해·범위 향상',
               evo:{ name:'토네이도',      icon:'palmEvo', desc:'적 사이를 돌아다니며 밀어내고 피해를 주는 거대한 회오리가 주기적으로 생긴다' } },
   frost:    { name:'빙결 오라', map:2, icon:'frost', desc: l => l===0 ? '오라 안의 적이 점점 느려지고 3초 머물면 얼어붙는다' : '크기·피해·둔화율 증가',
-              evo:{ name:'블리자드',      icon:'frostEvo', desc:'빙결 오라에 더해 화면 전체에 피해·둔화를 주는 얼음폭풍' } },
+              evo:{ name:'블리자드',      icon:'frostEvo', desc:'빙결 오라와 얼음폭풍에 더해, 하늘에서 얼음 덩어리가 떨어져 큰 피해와 70% 둔화를 준다' } },
   poison:   { name:'독가스',   map:2, icon:'poison', desc: l => l===0 ? '주기적으로 독가스를 뿜어 적을 중독시킨다' : '범위·중독 피해·지속시간 증가',
               evo:{ name:'독구름',        icon:'poisonEvo', desc:'거대한 독구름이 적을 지나다니며 중독시킨다' } },
   halluc:   { name:'환각음파', map:2, icon:'halluc', desc: l => l===0 ? '음파에 닿은 적은 환각에 빠져 서로 공격한다' : '범위·환각 공격력·지속시간·쿨타임 향상',
@@ -609,7 +609,7 @@ function updateVampAura(dt) {        // 최대 레벨: 그림자 안의 적 체�
   if (drained > 0) vampHeal(Math.min(12, drained * 0.1), true);   // 흡수량의 10%, 0.4초마다 최대 12 (초당 30)
 }
 // ==================== 2번 맵 스킬 (tangtang맵2스킬기획서) ====================
-const newM2 = () => ({ swords:[], golems:[], beams:[], clouds:[], tors:[], fields:[], meteors:[], rollers:[], graves:[], torT:0.5, curseT:1 });
+const newM2 = () => ({ shards:[], shardT:0.3, swords:[], golems:[], beams:[], clouds:[], tors:[], fields:[], meteors:[], rollers:[], graves:[], torT:0.5, curseT:1 });
 let M2 = newM2();
 const stunEnemy = (e, t) => { e.stun = Math.max(e.stun || 0, e.boss ? t * 0.25 : t); };
 const dot = (e, v) => { if (e.hal > 0 && !e.boss) return; e.hp -= v * dmgMulNow(); };   // 지속 피해 (숫자 표시 없음)
@@ -768,6 +768,26 @@ function updateFrost(dt) {
     } else e.cold = Math.max(0, (e.cold || 0) - dt);
     if (evo && Math.abs(e.x - P.x) < W/2 + 40 && Math.abs(e.y - P.y) < H/2 + 40) { e.chill = Math.max(e.chill || 0, e.boss ? 0.15 : 0.35); if (tick) dot(e, 25); }
   }
+}
+// 블리자드: 하늘에서 얼음 덩어리가 떨어져 큰 피해 + 70% 둔화(3초)
+function updateShards(dt) {
+  if (lvl('frost') >= 7) {
+    M2.shardT -= dt;
+    if (M2.shardT <= 0) {
+      M2.shardT = 0.22;
+      const c = enemies.filter(e => e.hp > 0 && Math.abs(e.x - P.x) < W/2 && Math.abs(e.y - P.y) < H/2);
+      if (c.length) { const t = c[Math.floor(Math.random()*c.length)]; M2.shards.push({ x:t.x + rand(-30,30), y:t.y + rand(-30,30), t:0.6, tmax:0.6, dir:P.face }); }
+    }
+  }
+  for (const m of M2.shards) {
+    m.t -= dt;
+    if (m.t <= 0) {
+      explode(m.x, m.y, 85, 160, '#bae6fd');
+      for (const e of enemies) if (dist2(m, e) < (85 + e.r)**2) e.slowT = 3;
+      for (let i = 0; i < 10; i++) particles.push({ s:rand(2,6), x:m.x, y:m.y, vx:rand(-200,200), vy:rand(-200,120), t:0.4, c:['#ffffff','#bae6fd','#38bdf8'][i % 3] });
+    }
+  }
+  M2.shards = M2.shards.filter(m => m.t > 0);
 }
 // 8. 독가스: 주기적으로 방출해 중독. MAX 독구름: 이동하는 거대 독구름
 function poisonEnemy(e, dps, dur) { e.psn = Math.max(e.psn || 0, dur); e.pdps = Math.max(e.pdps || 0, dps); }
@@ -941,6 +961,7 @@ function updateStatus(dt) {
     if (e.stun > 0) e.stun -= dt;
     if (e.ice > 0) e.ice -= dt;
     if (e.chill > 0) e.chill = Math.max(0, e.chill - dt * 0.8);
+    if (e.slowT > 0) { e.slowT -= dt; e.chill = Math.max(e.chill || 0, e.boss ? 0.3 : 0.7); }   // 얼음 파편: 70% 둔화 (보스 30%)
     if (e.psn > 0) {
       e.psn -= dt; e.ptick = (e.ptick || 0) - dt;
       if (e.ptick <= 0) { e.ptick = 0.5; dot(e, e.pdps * 0.5); }
@@ -971,7 +992,7 @@ function updateMap2(dt, cm) {
   if (lvl('firearrow')) { if (lvl('firearrow') >= 7) cast('firearrow', callMeteors, () => 2.4); else cast('firearrow', fireArrow, l => 1.5 - 0.1*l); }
   if (lvl('gravity') && lvl('gravity') < 7) cast('gravity', fireGravity, l => 5 - 0.35*l);
   updateWaves(dt); updateGolems(dt); updateBeams(dt); updateTornado(dt); updateFrost(dt); updateClouds(dt);
-  updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateSwords(dt);
+  updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateSwords(dt); updateShards(dt);
   for (const a of arcs) a.t -= dt; arcs = arcs.filter(a => a.t > 0);
   for (const g of M2.graves) g.t -= dt; M2.graves = M2.graves.filter(g => g.t > 0);
 }
@@ -1009,6 +1030,18 @@ function drawStatus(e) {
   if (e.hal > 0) { ctx.strokeStyle = e.mind ? '#c084fc' : '#f0abfc'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const a = i*0.6 + time*7, r = i*0.55; const x = e.x + Math.cos(a)*r, y = e.y - e.size*0.62 + Math.sin(a)*r*0.6; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
 }
 function drawMap2Top() {
+  for (const m of M2.shards) {
+    const k = m.t / m.tmax, dir = m.dir || 1, x = m.x - dir*k*240, y = m.y - k*420, len = Math.hypot(240, 420), bx = -dir*240/len, by = -420/len;
+    ctx.fillStyle = 'rgba(186,230,253,' + (0.15 + 0.25*(1 - k)) + ')'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 20 + 40*(1 - k), 10 + 20*(1 - k), 0, 0, 7); ctx.fill();
+    for (let i = 0; i < 22; i++) { const q = i / 22, sp = 6 + q*22, sz = Math.max(2, 11 - q*8 + Math.random()*3);
+      ctx.globalAlpha = 1 - q*0.8; ctx.fillStyle = q < 0.3 ? '#ffffff' : q < 0.65 ? '#bae6fd' : '#38bdf8';
+      ctx.fillRect(x + bx*(14 + q*90) + (Math.random() - 0.5)*sp - sz/2, y + by*(14 + q*90) + (Math.random() - 0.5)*sp - sz/2, sz, sz); }
+    ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(-by, -bx)); ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = 16; ctx.lineJoin = 'round';
+    ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(6, -16); ctx.lineTo(-22, -9); ctx.lineTo(-16, 0); ctx.lineTo(-24, 11); ctx.lineTo(8, 15); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(6, -12); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
   for (const w of M2.swords) {
     const fall = w.t > 0 ? (w.t / 0.6) : 0, len = 150 * w.size, y = w.y - fall*fall*520;
     if (w.t > 0) { ctx.fillStyle = 'rgba(253,224,71,' + (0.12 + 0.2*(1 - fall)) + ')'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r*(1 - fall*0.5), 0, 7); ctx.fill(); }
@@ -3147,7 +3180,7 @@ const SKILL_STATS = {
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', (l >= 7 ? 3 : 3.2 - 0.25*l) / 3, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
                           : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
-  frost:    l => [['오라 반경', l >= 7 ? 250 : 90 + 20*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 75 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음']],
+  frost:    l => [['오라 반경', l >= 7 ? 250 : 90 + 20*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 75 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음'], ...(l >= 7 ? [['얼음 낙하 피해', 160, 'dmg'], ['낙하 범위', 85, ''], ['낙하 둔화', 70, '%'], ['낙하 간격', 0.22, '초']] : [])],
   poison:   l => l >= 7 ? [['독구름', 2, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 60, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 5, 'cd']]
                           : [['방출 반경', 190 + 32*l, ''], ['중독 피해(초당)', 8 + 6*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
   halluc:   l => [['범위(반경)', l >= 7 ? 650 : 270 + 50*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
@@ -3241,8 +3274,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.3.2';
+const VERSION = '2.3.3';
 const CHANGELOG = [
+  { v:'2.3.3', date:'2026-11-29', items:[
+    '블리자드: 하늘에서 얼음 덩어리가 떨어져 큰 피해(160)와 3초간 70% 둔화 (보스는 30%)',
+  ] },
   { v:'2.3.2', date:'2026-11-29', items:[
     '산달폰 더 크게, 더 빠르게 회전',
     '전자포 쿨타임 1/3로 단축',
