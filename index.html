@@ -1000,30 +1000,29 @@ function endHunt() {
 }
 function updateDevourer(dt, s, alive) {                  // 숨겨진 8레벨: 잔혹한 포식자
   s.bite -= dt; s.mouth += dt;
-  const seen = alive.filter(e => Math.abs(e.x - cam.x) < W/2 && Math.abs(e.y - cam.y) < H/2);
+  const seen = alive.filter(e => dist2(P, e) < DEVOUR_RANGE**2);   // 화면 크기와 무관, 플레이어 주위만
   const go = (tx, ty, v) => { const d = Math.hypot(tx - s.x, ty - s.y) || 1, step = Math.min(d, v*dt); s.x += (tx - s.x)/d*step; s.y += (ty - s.y)/d*step; if (d > 4) s.a = Math.atan2(ty - s.y, tx - s.x); };
   if (seen.length) {
     s.chase = 0;
     if (!s.tg || s.tg.hp <= 0 || !seen.includes(s.tg)) s.tg = nearest(s, seen, 1e9);
-    if (s.tg) go(s.tg.x, s.tg.y, 950);
+    if (s.tg) go(s.tg.x, s.tg.y, DEVOUR_SPEED);
     for (const e of alive) {
       if (e.hp <= 0 || dist2(s, e) > (DEVOUR_R + e.r)**2) continue;
       if (e.boss) { if (s.bite > 0) continue; s.bite = 0.35; damageEnemy(e, 600); }   // 보스는 통째로 못 삼키고 물어뜯는다
       else { e.hp = 0; floaters.push({ x:e.x, y:e.y - e.r, txt:'냠', t:0.4 }); }
-      for (let i = 0; i < 4; i++) particles.push({ s:rand(3,6), x:e.x, y:e.y, vx:rand(-140,140), vy:rand(-140,140), t:0.35, c:'#0b0710' });
+      for (let i = 0; i < 4; i++) particles.push({ s:rand(3,6), x:e.x, y:e.y, vx:rand(-140,140), vy:rand(-140,140), t:0.35, c:'#000' });
     }
   } else {                                               // 먹을 적이 없으면 플레이어를 노린다
     s.tg = null;
-    if (s.chase <= 0 && s.chase + dt > 0) { banner = 1.5; bannerTxt = '포식자가 당신을 노린다!'; }
     s.chase += dt;
     if (s.chase > 0.8) {
-      go(P.x, P.y, speedOf() * 1.2);
+      go(P.x, P.y, speedOf() * DEVOUR_CHASE);
       if (dist2(s, P) < (P.r + 24)**2) { P.hp = 0; P.eaten = true; state = 'over'; endRun(); }   // 먹히면 부활 없이 게임 오버
     } else go(s.x + Math.cos(time*3)*60, s.y + Math.sin(time*3)*60, 200);
   }
-  particles.push({ s:rand(3,7), x:s.x + rand(-24,24), y:s.y + rand(-24,24), vx:0, vy:30, t:0.35, c:'#120a16' });
+  particles.push({ s:rand(3,7), x:s.x + rand(-24,24), y:s.y + rand(-24,24), vx:0, vy:30, t:0.35, c:'#000' });
 }
-const DEVOUR_R = 52;
+const DEVOUR_R = 52, DEVOUR_RANGE = 500, DEVOUR_SPEED = 420, DEVOUR_CHASE = 0.85;   // 입 크기, 사냥 반경, 속력, 추격 속력(플레이어 대비)
 function updateParasite(dt) {
   for (const q of M2.slashes) q.t -= dt; M2.slashes = M2.slashes.filter(q => q.t > 0);
   const lv = lvl('parasite'); if (!lv) { P.ps = null; return; }
@@ -1154,23 +1153,26 @@ function drawStatus(e) {
   if (e.stun > 0 && !(e.ice > 0)) { ctx.fillStyle = '#fde047'; for (let i = 0; i < 3; i++) { const a = time*8 + i*2.1; ctx.beginPath(); ctx.arc(e.x + Math.cos(a)*e.r*0.8, e.y - e.size*0.5 + Math.sin(a)*4, 3, 0, 7); ctx.fill(); } }
   if (e.hal > 0) { ctx.strokeStyle = e.mind ? '#c084fc' : '#f0abfc'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const a = i*0.6 + time*7, r = i*0.55; const x = e.x + Math.cos(a)*r, y = e.y - e.size*0.62 + Math.sin(a)*r*0.6; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
 }
-function drawDevourer(s) {                               // 검은 액체 괴물 (입을 벌린 둥근 덩어리)
-  const R = 44, m = 0.18 + 0.55 * Math.abs(Math.sin(s.mouth * 9));
+function drawDevourer(s) {                               // 새까만 뚱뚱한 거미형 구체 (눈 없음)
+  const R = 40, m = 0.12 + 0.5 * Math.abs(Math.sin(s.mouth * 8));
   ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
-  if (Math.cos(s.a) < 0) ctx.scale(1, -1);
-  const wob = a => R * (1 + 0.09*Math.sin(a*5 + time*9) + 0.06*Math.sin(a*9 - time*13));
-  const body = () => { ctx.beginPath(); ctx.moveTo(-6, 0); for (let i = 0; i <= 40; i++) { const a = m + (Math.PI*2 - 2*m) * i / 40, r = wob(a); ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); } ctx.closePath(); };
-  ctx.fillStyle = '#5b0a1c'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.arc(0, 0, R*0.9, -m, m); ctx.closePath(); ctx.fill();   // 입 안
-  ctx.shadowColor = '#7f1d4e'; ctx.shadowBlur = 18; ctx.fillStyle = '#0b0710'; body(); ctx.fill(); ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#4c1d5f'; ctx.lineWidth = 3; body(); ctx.stroke();
-  ctx.fillStyle = '#f8fafc';                                 // 이빨
-  for (const side of [-1, 1]) for (let i = 1; i <= 4; i++) {
-    const d = -6 + i*9.5, c = Math.cos(m*side), sn = Math.sin(m*side), x = d*c, y = d*sn;
+  ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {        // 다리 8개 (번갈아 움직임)
+    const base = side * (0.65 + i*0.55), step = Math.sin(time*11 + i*Math.PI + (side > 0 ? Math.PI : 0)) * 0.18, a = base + step;
+    const hx = Math.cos(base)*R*0.75, hy = Math.sin(base)*R*0.75;
+    const kx = Math.cos(a - side*0.12)*R*1.65, ky = Math.sin(a - side*0.12)*R*1.65;
+    const fx = Math.cos(a + (i < 2 ? -1 : 1)*side*0.2)*R*2.15, fy = Math.sin(a + (i < 2 ? -1 : 1)*side*0.2)*R*2.15;
+    ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.stroke();
+    ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+  }
+  const wob = a => R * (1 + 0.05*Math.sin(a*5 + time*7) + 0.03*Math.sin(a*9 - time*10));
+  ctx.beginPath(); ctx.moveTo(0, 0);                                // 몸통 (앞쪽이 벌어지는 입)
+  for (let i = 0; i <= 40; i++) { const a = m + (Math.PI*2 - 2*m) * i / 40, r = wob(a); ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+  ctx.closePath(); ctx.fill();
+  for (const side of [-1, 1]) for (let i = 1; i <= 3; i++) {        // 검은 이빨
+    const d = 8 + i*9, c = Math.cos(m*side), sn = Math.sin(m*side), x = d*c, y = d*sn;
     ctx.beginPath(); ctx.moveTo(x - 4*c, y - 4*sn); ctx.lineTo(x + 4*c, y + 4*sn); ctx.lineTo(x + side*sn*9, y - side*c*9); ctx.closePath(); ctx.fill();
   }
-  ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
-  ctx.beginPath(); ctx.ellipse(2, -R*0.62, 7, 4, 0.35, 0, 7); ctx.ellipse(-16, -R*0.52, 5, 3, 0.35, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(-18, -R*0.2, 8, 13, 0.6, 0, 7); ctx.fill();
   ctx.restore();
 }
 function drawMap2Top() {
@@ -2219,7 +2221,7 @@ function brick0() {
 
 Object.assign(ICONS, {
   parasite() { sh('#1c0a0e', () => circ(0, 0, .95)); ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.027, .027); drawParasiteBlade(); ctx.restore(); },
-  devourer() { sh('#0b0710', () => circ(0, 0, .92)); ctx.fillStyle = '#5b0a1c'; ctx.beginPath(); ctx.moveTo(-.1, .05); ctx.arc(0, 0, .9, -.45, .6); ctx.closePath(); ctx.fill(); sh('#ef4444', () => ell(.05, -.5, .18, .1), .04); },
+  devourer() { ctx.strokeStyle = '#000'; ctx.lineWidth = .13; ctx.lineCap = 'round'; for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const y = -.45 + i*.3; ctx.beginPath(); ctx.moveTo(d*.3, y*.6); ctx.lineTo(d*.75, y - .25); ctx.lineTo(d*.98, y + .2); ctx.stroke(); } ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, .58, 0, 7); ctx.fill(); },
   parasiteEvo() { ctx.shadowColor = '#e11d48'; ctx.shadowBlur = 18; sh('#4c0519', () => circ(0, 0, .98)); ctx.shadowBlur = 0; ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.031, .031); drawParasiteBlade(); ctx.restore(); sh('#be123c', () => circ(.62, .55, .13), .05); sh('#be123c', () => circ(-.65, -.5, .1), .04); },
 });
 Object.assign(ICONS, {
@@ -3448,8 +3450,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.5.0';
+const VERSION = '2.5.1';
 const CHANGELOG = [
+  { v:'2.5.1', date:'2026-11-29', items:[
+    '숨겨진 요소 조정',
+  ] },
   { v:'2.5.0', date:'2026-11-29', items:[
     '기생검 자동 사냥은 최대 레벨(기생자) 전용',
     '← → 동시 입력(모바일은 버튼)으로 켜고 끔: 10초 지속, 쿨타임 20초, 사냥 중 무적',
