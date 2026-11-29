@@ -12,7 +12,8 @@
 <body>
 <canvas id="c"></canvas>
 <script>
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d');   // 스프라이트를 만들 때 잠시 바꿔 씀
 let W, H, SCALE = 1;
 const MODE_KEY = 'tangtang_mode';
 let MODE = (() => {   // 'pc' | 'mobile' (저장된 값이 없으면 터치 기기는 모바일)
@@ -350,7 +351,7 @@ let P, items, enemies, gems, projs, pools, orbs = [], drones = [], ebullets, flo
 let cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN, itemT, banner = 0, bannerTxt = '', lvChoices = [], cardRects = [];
 
 function start() {
-  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, huntT:0, huntCd:0, slowT:0, ebeams:[], pending:0,
+  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, mergeT:0, huntT:0, huntCd:0, slowT:0, ebeams:[], pending:0,
         w:Object.fromEntries(WEAPON_KEYS.map(k => [k, 0])),
         cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1, holysword:1, parasite:0}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
         auraT:0, spikeT:0, freeze:0, freezeCd:12, revived:false };
@@ -536,6 +537,16 @@ function updateEnemyBolts(dt) {                      // 번개: 선으로 예고
     for (let l = 40; l <= BEAM_LEN; l += 40) { const j = rand(-14, 14); b.pts.push([b.x + cx*l - cy*j, b.y + cy*l + cx*j]); }
   }
   P.ebeams = P.ebeams.filter(b => !b.done);
+}
+const GEM_MERGE_AT = 150, GEM_CELL = 90;
+function mergeGems() {                               // 가까이 놓인 보석을 하나로 합친다 (값은 더해짐)
+  const cell = new Map();
+  for (const g of gems) {
+    if (g.pull) continue;
+    const key = Math.floor(g.x / GEM_CELL) + ',' + Math.floor(g.y / GEM_CELL), base = cell.get(key);
+    if (base) { base.v += g.v; g.dead = true; } else cell.set(key, g);
+  }
+  gems = gems.filter(g => !g.dead);
 }
 function director(dt) {
   spawnT -= dt;
@@ -1902,6 +1913,8 @@ function update(dt) {
   ebullets = ebullets.filter(b => b.life > 0);
 
   // 보석
+  P.mergeT -= dt;
+  if (P.mergeT <= 0) { P.mergeT = 0.5; if (gems.length > GEM_MERGE_AT) mergeGems(); }
   const magnet = ((80 + P.level * 2) * (lvl('magnet') >= 7 ? 5 : 1 + 0.25 * lvl('magnet'))) + (lvl('scroll') >= 7 ? 320 : 0);   // 비전서 + 자석 범위가 합산
   for (const g of gems) {
     const d = Math.hypot(P.x - g.x, P.y - g.y) || 1;
@@ -2852,6 +2865,22 @@ function icon(name, x, y, size, flip = false, rot = 0) {
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1);
   ctx.scale(size / 2, size / 2); f(); ctx.restore();
 }
+const sprites = {};
+function drawSprite(name, x, y, size) {              // 많이 그리는 아이콘(보석)은 미리 만든 이미지를 복사
+  let c = sprites[name];
+  if (c === undefined) {
+    c = null;
+    if (typeof document.createElement === 'function') {
+      const el = document.createElement('canvas'); el.width = el.height = 96;
+      const g = el.getContext && el.getContext('2d');
+      if (g) { const main = ctx; ctx = g; icon(name, 48, 48, 80); ctx = main; c = el; }
+    }
+    sprites[name] = c;
+  }
+  if (!c) return icon(name, x, y, size);
+  const s = size * 1.2;
+  ctx.drawImage(c, x - s/2, y - s/2, s, s);
+}
 function shadow(x, y, w) {
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, w, w * .35, 0, 0, Math.PI * 2); ctx.fill();
 }
@@ -3033,7 +3062,7 @@ function drawWorld() {
     icon(f.blue ? 'flameBlue' : 'flame', f.x + Math.sin(time*8+f.x)*f.r*.3, f.y + Math.cos(time*7+f.y)*f.r*.3, 28);
   }
   drawMap2Ground();
-  for (const g of gems) if (Math.abs(g.x - cam.x) < W/2 + 20 && Math.abs(g.y - cam.y) < H/2 + 20) icon(g.v >= 5 ? 'gemGold' : 'gem', g.x, g.y, g.v >= 5 ? 22 : 15);   // 화면 안의 보석만 그림
+  for (const g of gems) if (Math.abs(g.x - cam.x) < W/2 + 20 && Math.abs(g.y - cam.y) < H/2 + 20) drawSprite(g.v >= 5 ? 'gemGold' : 'gem', g.x, g.y, g.v >= 25 ? 28 : g.v >= 5 ? 22 : 15);   // 화면 안의 보석만 그림
   for (const it of items) if (it.kind === 'coin') { shadow(it.x, it.y + 9, 7); icon('coin', it.x, it.y + Math.sin(time*6 + it.x)*2, 16); }
   for (const it of items) if (it.kind !== 'coin') { const by = it.y + Math.sin(time*5)*3; shadow(it.x, it.y + 14, 12);
     icon(it.kind === 'meat' ? 'meat' : it.kind === 'magnet' ? 'magnet' : 'chest', it.x, by, it.kind === 'chest' ? 38 : 28); }
@@ -3639,8 +3668,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.6.1';
+const VERSION = '2.6.2';
 const CHANGELOG = [
+  { v:'2.6.2', date:'2026-11-29', items:[
+    '보석이 많이 쌓여도 느려지지 않게 개선: 가까운 보석은 큰 보석 하나로 합쳐지고(경험치는 그대로), 그리기 최적화',
+  ] },
   { v:'2.6.1', date:'2026-11-29', items:[
     '숨겨진 요소 조정',
   ] },
