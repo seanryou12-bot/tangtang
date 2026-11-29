@@ -31,6 +31,7 @@ const keys = {};
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
+  if (!e.repeat && (k === 'arrowleft' || k === 'arrowright') && keys['arrowleft'] && keys['arrowright']) toggleHunt();   // ←→ 동시: 기생자 자동 사냥
   if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
   if (state === 'auth') { authKey(e); return; }
   if (state === 'levelup' && ['1','2','3'].includes(k)) pick(+k - 1);
@@ -81,10 +82,11 @@ cv.addEventListener('click', e => {
     else if (!infoCard || ex < infoCard.x || ex > infoCard.x + infoCard.w || ey < infoCard.y || ey > infoCard.y + infoCard.h) state = infoFrom;
   } else if (state === 'play' || state === 'pause') {
     if (pauseRect && ex >= pauseRect.x && ex <= pauseRect.x + pauseRect.w && ey >= pauseRect.y && ey <= pauseRect.y + pauseRect.h) { state = state === 'play' ? 'pause' : 'play'; return; }
+    if (inRect(huntRect, ex, ey)) { if (Date.now() - huntTouchAt > 800) toggleHunt(); return; }
     const h = hudRects.find(r => ex >= r.x && ex <= r.x + r.w && ey >= r.y && ey <= r.y + r.h);
     if (enemyRect && ex >= enemyRect.x && ex <= enemyRect.x + enemyRect.w && ey >= enemyRect.y && ey <= enemyRect.y + enemyRect.h) openBest();
     else if (codexRect && ex >= codexRect.x && ex <= codexRect.x + codexRect.w && ey >= codexRect.y && ey <= codexRect.y + codexRect.h) openCodex();
-    else if (h) { infoKey = h.k; infoSel = Math.max(1, P.w[h.k]); infoFrom = state; state = 'info'; }
+    else if (h) { infoKey = h.k; infoSel = Math.max(1, h.k === 'parasite' ? Math.min(7, P.w[h.k]) : P.w[h.k]); infoFrom = state; state = 'info'; }
     else if (state === 'pause') for (const b of btns) if (ex >= b.x && ex <= b.x + b.w && ey >= b.y && ey <= b.y + b.h && (b.y0 === undefined || (ey >= b.y0 && ey <= b.y1))) { b.fn(); break; }
   } else if (state === 'over' || state === 'win' || state === 'title' || state === 'shop' || state === 'changelog' || state === 'codex' || state === 'bestiary' || state === 'auth' || state === 'maps') {
     for (const b of btns) if (ex >= b.x && ex <= b.x + b.w && ey >= b.y && ey <= b.y + b.h && (b.y0 === undefined || (ey >= b.y0 && ey <= b.y1))) { b.fn(); break; }
@@ -92,7 +94,8 @@ cv.addEventListener('click', e => {
 });
 
 // ---------- 터치 (모바일 모드) ----------
-let touchStick = null, touchDrag = null, noClickUntil = 0, pauseRect = null;
+let touchStick = null, touchDrag = null, noClickUntil = 0, pauseRect = null, huntRect = null, huntTouchAt = 0;
+const inRect = (r, x, y) => !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 const STICK_R = 60;   // 조이스틱 반경: 이보다 멀리 끌면 기준점이 따라와 방향 전환이 빠름
 const SCROLLERS = {
   shop:      d => { shopScroll = Math.max(0, Math.min(shopMax, shopScroll + d)); },
@@ -103,6 +106,7 @@ const SCROLLERS = {
 cv.addEventListener('touchstart', e => {
   const t = e.changedTouches[0], x = t.clientX / SCALE, y = t.clientY / SCALE;
   mouse.x = x; mouse.y = y;
+  if (state === 'play' && inRect(huntRect, x, y)) { huntTouchAt = Date.now(); toggleHunt(); return; }
   if (MODE === 'mobile' && state === 'play' && !touchStick) touchStick = { id:t.identifier, sx:x, sy:y, x, y };
   touchDrag = { id:t.identifier, y0:y, y, moved:false };
 }, { passive:true });
@@ -290,8 +294,8 @@ const UPGRADES = {
   holysword:{ name:'신성한 검', map:2, icon:'holySword', desc: l => l===0 ? '일정 시간마다 거대한 검이 하늘에서 떨어진다. 맞은 적 하나당 체력 10 회복' : '크기·범위·피해·회복량 증가, 쿨타임 감소',
               evo:{ name:'산달폰',        icon:'sandalphon', desc:'보라색 줄기로 장식된 거대한 검이 주위를 회전하며 적을 썰고, 공격할 때마다 체력 3 회복' } },
   parasite: { name:'기생검',   map:2, icon:'parasite', max:8,
-              desc: l => l===0 ? '허공의 기생검이 가까운 적을 벤다. 레벨마다 체력 -25, 4레벨부터 플레이어를 끌고 돌진' : l >= 7 ? '???' : '피해·감지 범위·공격 속도 증가, 체력 -25 (4레벨부터 돌진)',
-              evo:{ name:'기생자',        icon:'parasiteEvo', desc:'돌진에 더해, 적이 많은 곳으로 파고들어 연속으로 베며 대량 살상한다' } },
+              desc: l => l===0 ? '허공의 기생검이 가까운 적을 벤다. 레벨마다 체력 -25, 최대 레벨에서 자동 사냥' : l >= 7 ? '???' : '피해·감지 범위·공격 속도 증가, 체력 -25',
+              evo:{ name:'기생자',        icon:'parasiteEvo', desc:'← → 동시 입력(모바일은 버튼)으로 자동 사냥 10초: 플레이어를 끌고 돌진, 적이 많은 곳에서 연속 베기. 사냥 중 무적, 쿨타임 20초' } },
   dmgup:    { name:'공격력 강화', icon:'powerup', desc: l => l===0 ? '모든 공격력 +5% (레벨 제한 없음)' : '모든 공격력 +5% 추가', evo:null },
   soccer:   { name:'축구공',     icon:'ball', desc: l => l===0 ? '적들 사이를 튕겨 다니는 축구공을 찬다' : '레벨마다 공 +1개, 공 크기·튕기는 횟수·피해 증가',
               evo:{ name:'불꽃 슈팅',   icon:'ballEvo', desc:'불타는 거대 축구공 6개가 15번씩 튕기며 폭발한다' } },
@@ -325,7 +329,7 @@ let P, items, enemies, gems, projs, pools, orbs = [], drones = [], ebullets, flo
 let cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN, itemT, banner = 0, bannerTxt = '', lvChoices = [], cardRects = [];
 
 function start() {
-  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, pending:0,
+  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, huntT:0, huntCd:0, pending:0,
         w:Object.fromEntries(WEAPON_KEYS.map(k => [k, 0])),
         cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1, holysword:1, parasite:0}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
         auraT:0, spikeT:0, freeze:0, freezeCd:12, revived:false };
@@ -346,7 +350,7 @@ const shieldSlow = () => 0.25 + 0.025 * (Math.min(lvl('shield'), 7) - 1);   // �
 const shieldDR = () => 0.30 + 0.05 * (Math.min(lvl('shield'), 7) - 1);      // 받는 피해 감소 30% → 60%
 const clockSlow = () => lvl('clock') >= 7 ? 0.20 : 0.02 * lvl('clock');       // 모든 적 둔화 2%/레벨, 최대 20%
 const magnetXpBonus = () => lvl('magnet') >= 7 ? 1.0 : Math.min(1.0, 0.15 * lvl('magnet'));   // 자석으로 모은 경험치 보너스 최대 +100%
-const calcMaxHp = () => lvl('parasite') >= 8 ? 1 : Math.max(1, 100 + 5 * (P.level - 1) + 10 * upLv('vitality') + 100 * Math.min(lvl('heart'), 6) + (lvl('heart') >= 7 ? 200 : 0) - 25 * lvl('parasite'));
+const calcMaxHp = () => Math.max(1, 100 + 5 * (P.level - 1) + 10 * upLv('vitality') + 100 * Math.min(lvl('heart'), 6) + (lvl('heart') >= 7 ? 200 : 0) - (lvl('parasite') >= 8 ? 0 : 25 * lvl('parasite')));   // 숨겨진 8레벨은 체력 감소 없음
 
 // ---------- 레벨업 ----------
 function openLevelUp() {
@@ -365,7 +369,11 @@ function pick(i) {
   const k = lvChoices[i]; if (!k) return;
   P.w[k]++;
   if (k === 'heart') { const old = P.maxHp; P.maxHp = calcMaxHp(); P.hp += P.maxHp - old; }
-  if (k === 'parasite') { P.maxHp = calcMaxHp(); P.hp = Math.max(1, Math.min(P.hp - 25, P.maxHp)); }   // 기생: 체력이 줄어든다
+  if (k === 'parasite') {
+    if (P.w[k] >= 8) { P.maxHp = calcMaxHp(); P.hp = P.maxHp; P.huntT = 0; P.ps = null; }              // 체력 원래대로
+    else { P.maxHp = calcMaxHp(); P.hp = Math.max(1, Math.min(P.hp - 25, P.maxHp)); }                   // 기생: 체력이 줄어든다
+    if (P.w[k] === 7) { banner = 3.5; bannerTxt = MODE === 'mobile' ? '자동 사냥 버튼을 눌러 보세요' : '← → 동시에 눌러 자동 사냥'; }
+  }
   state = 'play';
 }
 function xpNeed(L) {
@@ -545,7 +553,8 @@ function canPayRevive() { return state === 'over' && !P.paidRevive && SAVE.gold 
 function reviveWithGold() {            // 50골드로 부활 (판당 1회)
   if (!canPayRevive()) return;
   SAVE.gold -= REVIVE_COST; persist();
-  P.ended = false; P.paidRevive = true;
+  P.ended = false; P.paidRevive = true; P.eaten = false;
+  if (P.ps && P.ps.mode === 'beast') { P.ps.x = P.x + 700; P.ps.chase = -2; }
   P.hp = P.maxHp; P.inv = 2.5; P.hurtT = 0;
   for (const e of enemies) {
     const d = Math.hypot(e.x - P.x, e.y - P.y) || 1;
@@ -978,9 +987,50 @@ function paraSlash(e, dmg) {
   for (let i = 0; i < 3; i++) particles.push({ x:e.x, y:e.y, vx:rand(-150,150), vy:rand(-150,150), t:0.25, c:'#be123c' });
 }
 const PARA_GRACE = 0.6;   // 자동 사냥이 끝난 뒤에도 잠시 무적
+const PARA_HUNT_TIME = 10, PARA_HUNT_CD = 20;
+function toggleHunt() {                                  // 자동 사냥 켜기/끄기 (7레벨 전용)
+  if (state !== 'play' || !P || lvl('parasite') !== 7) return;
+  if (P.huntT > 0) endHunt();
+  else if (P.huntCd > 0) { floaters.push({ x:P.x, y:P.y - 30, txt:'쿨타임 ' + Math.ceil(P.huntCd) + '초', t:0.8 }); }
+  else { P.huntT = PARA_HUNT_TIME; P.inv = Math.max(P.inv, PARA_GRACE); if (P.ps) { P.ps.dashCd = 0; P.ps.comboCd = 0; } banner = 1.2; bannerTxt = '자동 사냥!'; }
+}
+function endHunt() {
+  P.huntT = 0; P.huntCd = PARA_HUNT_CD;
+  if (P.ps && (P.ps.mode === 'dash' || P.ps.mode === 'combo')) P.ps.mode = 'idle';
+}
+function updateDevourer(dt, s, alive) {                  // 숨겨진 8레벨: 잔혹한 포식자
+  s.bite -= dt; s.mouth += dt;
+  const seen = alive.filter(e => Math.abs(e.x - cam.x) < W/2 && Math.abs(e.y - cam.y) < H/2);
+  const go = (tx, ty, v) => { const d = Math.hypot(tx - s.x, ty - s.y) || 1, step = Math.min(d, v*dt); s.x += (tx - s.x)/d*step; s.y += (ty - s.y)/d*step; if (d > 4) s.a = Math.atan2(ty - s.y, tx - s.x); };
+  if (seen.length) {
+    s.chase = 0;
+    if (!s.tg || s.tg.hp <= 0 || !seen.includes(s.tg)) s.tg = nearest(s, seen, 1e9);
+    if (s.tg) go(s.tg.x, s.tg.y, 950);
+    for (const e of alive) {
+      if (e.hp <= 0 || dist2(s, e) > (DEVOUR_R + e.r)**2) continue;
+      if (e.boss) { if (s.bite > 0) continue; s.bite = 0.35; damageEnemy(e, 600); }   // 보스는 통째로 못 삼키고 물어뜯는다
+      else { e.hp = 0; floaters.push({ x:e.x, y:e.y - e.r, txt:'냠', t:0.4 }); }
+      for (let i = 0; i < 4; i++) particles.push({ s:rand(3,6), x:e.x, y:e.y, vx:rand(-140,140), vy:rand(-140,140), t:0.35, c:'#0b0710' });
+    }
+  } else {                                               // 먹을 적이 없으면 플레이어를 노린다
+    s.tg = null;
+    if (s.chase <= 0 && s.chase + dt > 0) { banner = 1.5; bannerTxt = '포식자가 당신을 노린다!'; }
+    s.chase += dt;
+    if (s.chase > 0.8) {
+      go(P.x, P.y, speedOf() * 1.2);
+      if (dist2(s, P) < (P.r + 24)**2) { P.hp = 0; P.eaten = true; state = 'over'; endRun(); }   // 먹히면 부활 없이 게임 오버
+    } else go(s.x + Math.cos(time*3)*60, s.y + Math.sin(time*3)*60, 200);
+  }
+  particles.push({ s:rand(3,7), x:s.x + rand(-24,24), y:s.y + rand(-24,24), vx:0, vy:30, t:0.35, c:'#120a16' });
+}
+const DEVOUR_R = 52;
 function updateParasite(dt) {
   for (const q of M2.slashes) q.t -= dt; M2.slashes = M2.slashes.filter(q => q.t > 0);
   const lv = lvl('parasite'); if (!lv) { P.ps = null; return; }
+  if (lv >= 8) { updateDevourer(dt, P.ps || (P.ps = { x:P.x, y:P.y - 70, a:0, mode:'beast', bite:0, mouth:0, chase:-1.5, tg:null }), enemies.filter(e => e.hp > 0)); return; }
+  if (P.huntT > 0) { P.huntT -= dt; P.inv = Math.max(P.inv, PARA_GRACE); if (P.huntT <= 0) endHunt(); }
+  else if (P.huntCd > 0) P.huntCd -= dt;
+  const hunting = lv === 7 && P.huntT > 0;
   const sp = paraSpec(lv), cm = cdMul();
   const s = P.ps || (P.ps = { x:P.x, y:P.y - 40, a:-Math.PI/2, mode:'idle', cd:0.3, dashCd:1.5, comboCd:3, t:0 });
   const alive = enemies.filter(e => e.hp > 0);
@@ -1012,14 +1062,14 @@ function updateParasite(dt) {
   } else {                                       // 허공에 떠다님
     moveTo(P.x + Math.cos(time*2.4)*52, P.y - 30 + Math.sin(time*3.1)*18, 520);
     if (s.cd <= 0) { const e = nearest(P, alive, sp.range); if (e) { s.tg = e; s.mode = 'strike'; } }
-    if (lv >= 7 && s.comboCd <= 0) {             // 적이 가장 많은 곳으로
+    if (hunting && s.comboCd <= 0) {              // 적이 가장 많은 곳으로
       const c = alive.filter(e => dist2(P, e) < 520*520);
       if (c.length) {
         let best = c[0], bn = -1;
         for (let i = 0; i < 10; i++) { const t = c[Math.floor(Math.random()*c.length)], n = c.filter(o => dist2(t, o) < 180*180).length; if (n > bn) { bn = n; best = t; } }
         startParaDash(s, best, true); s.comboCd = 5 * cm;
       }
-    } else if (lv >= 4 && s.dashCd <= 0) {
+    } else if (hunting && s.dashCd <= 0) {
       const e = nearest(P, alive, 480);
       if (e) { startParaDash(s, e, false); s.dashCd = sp.dash * cm; }
     }
@@ -1104,13 +1154,33 @@ function drawStatus(e) {
   if (e.stun > 0 && !(e.ice > 0)) { ctx.fillStyle = '#fde047'; for (let i = 0; i < 3; i++) { const a = time*8 + i*2.1; ctx.beginPath(); ctx.arc(e.x + Math.cos(a)*e.r*0.8, e.y - e.size*0.5 + Math.sin(a)*4, 3, 0, 7); ctx.fill(); } }
   if (e.hal > 0) { ctx.strokeStyle = e.mind ? '#c084fc' : '#f0abfc'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let i = 0; i <= 20; i++) { const a = i*0.6 + time*7, r = i*0.55; const x = e.x + Math.cos(a)*r, y = e.y - e.size*0.62 + Math.sin(a)*r*0.6; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
 }
+function drawDevourer(s) {                               // 검은 액체 괴물 (입을 벌린 둥근 덩어리)
+  const R = 44, m = 0.18 + 0.55 * Math.abs(Math.sin(s.mouth * 9));
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+  if (Math.cos(s.a) < 0) ctx.scale(1, -1);
+  const wob = a => R * (1 + 0.09*Math.sin(a*5 + time*9) + 0.06*Math.sin(a*9 - time*13));
+  const body = () => { ctx.beginPath(); ctx.moveTo(-6, 0); for (let i = 0; i <= 40; i++) { const a = m + (Math.PI*2 - 2*m) * i / 40, r = wob(a); ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); } ctx.closePath(); };
+  ctx.fillStyle = '#5b0a1c'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.arc(0, 0, R*0.9, -m, m); ctx.closePath(); ctx.fill();   // 입 안
+  ctx.shadowColor = '#7f1d4e'; ctx.shadowBlur = 18; ctx.fillStyle = '#0b0710'; body(); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#4c1d5f'; ctx.lineWidth = 3; body(); ctx.stroke();
+  ctx.fillStyle = '#f8fafc';                                 // 이빨
+  for (const side of [-1, 1]) for (let i = 1; i <= 4; i++) {
+    const d = -6 + i*9.5, c = Math.cos(m*side), sn = Math.sin(m*side), x = d*c, y = d*sn;
+    ctx.beginPath(); ctx.moveTo(x - 4*c, y - 4*sn); ctx.lineTo(x + 4*c, y + 4*sn); ctx.lineTo(x + side*sn*9, y - side*c*9); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.ellipse(2, -R*0.62, 7, 4, 0.35, 0, 7); ctx.ellipse(-16, -R*0.52, 5, 3, 0.35, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(-18, -R*0.2, 8, 13, 0.6, 0, 7); ctx.fill();
+  ctx.restore();
+}
 function drawMap2Top() {
   for (const q of M2.slashes) {
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.globalAlpha = Math.min(1, q.t*8); ctx.lineCap = 'round';
     ctx.strokeStyle = '#be123c'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-q.r, 0); ctx.quadraticCurveTo(0, -q.r*0.45, q.r, 0); ctx.stroke();
     ctx.strokeStyle = '#fecdd3'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   }
-  if (lvl('parasite') && P.ps) {
+  if (lvl('parasite') >= 8 && P.ps) drawDevourer(P.ps);
+  else if (lvl('parasite') && P.ps) {
     const s = P.ps, big = lvl('parasite') >= 7 ? 1.35 : 1;
     ctx.strokeStyle = 'rgba(136,19,55,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(P.x, P.y);   // 플레이어와 이어진 촉수
     ctx.quadraticCurveTo((P.x + s.x)/2 + Math.sin(time*7)*18, (P.y + s.y)/2 + Math.cos(time*6)*18, s.x - Math.cos(s.a)*26*big, s.y - Math.sin(s.a)*26*big); ctx.stroke();
@@ -2149,6 +2219,7 @@ function brick0() {
 
 Object.assign(ICONS, {
   parasite() { sh('#1c0a0e', () => circ(0, 0, .95)); ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.027, .027); drawParasiteBlade(); ctx.restore(); },
+  devourer() { sh('#0b0710', () => circ(0, 0, .92)); ctx.fillStyle = '#5b0a1c'; ctx.beginPath(); ctx.moveTo(-.1, .05); ctx.arc(0, 0, .9, -.45, .6); ctx.closePath(); ctx.fill(); sh('#ef4444', () => ell(.05, -.5, .18, .1), .04); },
   parasiteEvo() { ctx.shadowColor = '#e11d48'; ctx.shadowBlur = 18; sh('#4c0519', () => circ(0, 0, .98)); ctx.shadowBlur = 0; ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.031, .031); drawParasiteBlade(); ctx.restore(); sh('#be123c', () => circ(.62, .55, .13), .05); sh('#be123c', () => circ(-.65, -.5, .1), .04); },
 });
 Object.assign(ICONS, {
@@ -3025,11 +3096,20 @@ function drawHUD() {
   for (const k of WEAPON_KEYS) {
     const l = P.w[k]; if (!l) continue;
     const x = 16 + (n % cols) * 48, y = 54 + Math.floor(n / cols) * 56; n++;
-    const isMax = l >= MAXLV && !!UPGRADES[k].evo;
+    const isMax = l >= MAXLV && !!UPGRADES[k].evo, beast = k === 'parasite' && l >= 8;
     ctx.fillStyle = isMax ? '#a80a' : '#0007'; ctx.fillRect(x, y, 44, 50);
-    icon(l >= MAXLV && UPGRADES[k].evo ? UPGRADES[k].evo.icon : UPGRADES[k].icon, x + 22, y + 20, 28);
+    icon(beast ? 'devourer' : l >= MAXLV && UPGRADES[k].evo ? UPGRADES[k].evo.icon : UPGRADES[k].icon, x + 22, y + 20, 28);
     text(isMax ? 'MAX' : 'Lv' + l, x + 22, y + 44, 12, isMax ? '#fc4' : '#fff');
     hudRects.push({ x, y, w:44, h:50, k });
+  }
+  huntRect = null;
+  if (lvl('parasite') === 7) {                       // 자동 사냥 버튼
+    huntRect = { x:W - 150, y:H - 86, w:134, h:58 };
+    const on = P.huntT > 0, wait = !on && P.huntCd > 0, r = huntRect;
+    ctx.fillStyle = on ? '#9f1239' : wait ? '#000a' : '#4c0519'; ctx.strokeStyle = on || !wait ? '#fda4af' : '#666'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 10); ctx.fill(); ctx.stroke();
+    text(on ? '사냥 중 ' + Math.ceil(P.huntT) + '초' : wait ? '쿨타임 ' + Math.ceil(P.huntCd) + '초' : '자동 사냥', r.x + r.w/2, r.y + 26, 16, wait ? '#aaa' : '#fff');
+    text(MODE === 'mobile' ? '눌러서 켜기/끄기' : '← → 동시에', r.x + r.w/2, r.y + 46, 11, '#fecdd3');
   }
   // 보스 체력바
   const boss = enemies.find(e => e.boss);
@@ -3283,7 +3363,7 @@ const SKILL_STATS = {
                           : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
   holysword:l => l >= 7 ? [['검 길이', 490, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
                           : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
-  parasite: l => { const sp = paraSpec(l); return [['베기 피해', sp.dmg, 'dmg'], ['감지 범위', sp.range, ''], ['공격 간격', sp.cd, 'cd'], ['돌진', l >= 4 ? '자동 (' + fmtN(sp.dash) + '초마다)' : '없음'], ['연속 베기', l >= 7 ? '14연격 (5초마다)' : '없음'], ['체력 감소', 25 * Math.min(l, 7), '']]; },
+  parasite: l => { const sp = paraSpec(l); return [['베기 피해', sp.dmg, 'dmg'], ['감지 범위', sp.range, ''], ['공격 간격', sp.cd, 'cd'], ['자동 사냥', l === 7 ? '10초 (쿨타임 20초)' : '없음'], ['연속 베기', l === 7 ? '14연격' : '없음'], ['체력 감소', l >= 8 ? 0 : 25 * l, '']]; },
   dmgup:    l => [['모든 공격력 증가', 5*l, '%']],
 };
 const fmtN = v => String(Math.round(v * 100) / 100);
@@ -3320,8 +3400,9 @@ function drawInfo() {
   ctx.fillStyle = evo ? '#4a3a1a' : '#26304a'; ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 14); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#ffffff14'; ctx.beginPath(); ctx.arc(x + 54, y + 56, 36, 0, 7); ctx.fill();
-  icon(evo ? u.evo.icon : u.icon, x + 54, y + 56, 52);
-  text(evo ? u.evo.name : u.name, x + 106, y + 48, 24, evo ? '#ffd54a' : '#fff', 'left');
+  const beast = k === 'parasite' && lv >= 8;
+  icon(beast ? 'devourer' : evo ? u.evo.icon : u.icon, x + 54, y + 56, 52);
+  text(beast ? '잔혹한 포식자' : evo ? u.evo.name : u.name, x + 106, y + 48, 24, evo ? '#ffd54a' : '#fff', 'left');
   text(codex ? '스킬 도감' : evo ? 'MAX (진화)' : u.evo ? 'Lv ' + lv + ' / ' + MAXLV : 'Lv ' + lv, x + 106, y + 74, 15, '#ffd54a', 'left');
   let yy = y + 112;
   // 현재 능력치 (공격력/쿨타임 보정 반영)
@@ -3367,8 +3448,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.4.2';
+const VERSION = '2.5.0';
 const CHANGELOG = [
+  { v:'2.5.0', date:'2026-11-29', items:[
+    '기생검 자동 사냥은 최대 레벨(기생자) 전용',
+    '← → 동시 입력(모바일은 버튼)으로 켜고 끔: 10초 지속, 쿨타임 20초, 사냥 중 무적',
+  ] },
   { v:'2.4.2', date:'2026-11-29', items:[
     '보석이 모이는 속력 증가 (끌려올수록 가속)',
   ] },
@@ -3825,6 +3910,7 @@ function drawWin() {
 function drawOver() {
   ctx.fillStyle = '#000c'; ctx.fillRect(0, 0, W, H);
   text('GAME OVER', W/2, H/2 - 50, 56, '#f55');
+  if (P.eaten) text('잔혹한 포식자에게 먹혔습니다', W/2, H/2 - 24, 16, '#fda4af');
   const m = Math.floor(time/60), s = Math.floor(time%60);
   text(`생존 ${m}분 ${s}초  ·  처치 ${kills}  ·  Lv.${P.level}`, W/2, H/2, 22);
   icon('coin', W/2 - 70, H/2 + 42, 24); text('+' + (P.earned || 0) + ' 골드', W/2 - 52, H/2 + 50, 20, '#ffd54a', 'left');
