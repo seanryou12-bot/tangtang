@@ -650,14 +650,20 @@ function updateGolems(dt) {
   if (evo && !M2.golems.some(g => g.evo)) { M2.golems = [{ evo:true, x:P.x + 60, y:P.y, r:48, hp:1, maxHp:1, atk:0.5, face:1 }]; ring(P.x, P.y, 120, '#a16207'); }
   P.cd.golem -= dt;
   if (!evo && P.cd.golem <= 0 && M2.golems.length < GOLEM_CAP) {   // 살아있는 골렘과 상관없이 일정 시간마다 소환
-    const a = rand(0, 6.28), g = { x:P.x + Math.cos(a)*80, y:P.y + Math.sin(a)*80, r:15 + 2*lv, hp:150 + 90*lv, maxHp:150 + 90*lv, atk:0.3, face:1 };
+    P.golemN = (P.golemN || 0) + 1;   // 황금각으로 담당 방향을 나눠 사방으로 퍼짐
+    const a = P.golemN * 2.4, g = { ang:a, x:P.x + Math.cos(a)*80, y:P.y + Math.sin(a)*80, r:15 + 2*lv, hp:150 + 90*lv, maxHp:150 + 90*lv, atk:0.3, face:1 };
     M2.golems.push(g); ring(g.x, g.y, g.r*2, '#a16207');
-    P.cd.golem = (6 - 0.6*lv) * cdMul();
+    P.cd.golem = (10 - 0.8*lv) * cdMul();
   }
   for (const g of M2.golems) {
     const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < 420*420);
-    const t = nearest(g, near, 600);
-    const tx = t ? t.x : P.x + 70, ty = t ? t.y : P.y, d = Math.hypot(tx - g.x, ty - g.y) || 1;
+    let t = null;
+    if (g.evo) t = nearest(g, near, 600);
+    else for (const w of [0.8, 1.5]) {       // 담당 방향의 적 우선
+      t = nearest(g, near.filter(e => Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), g.ang)) < w), 700);
+      if (t) break;
+    }
+    const tx = t ? t.x : g.evo ? P.x + 70 : P.x + Math.cos(g.ang)*230, ty = t ? t.y : g.evo ? P.y : P.y + Math.sin(g.ang)*230, d = Math.hypot(tx - g.x, ty - g.y) || 1;
     if (d > g.r + 8) { const v = g.evo ? 120 : 95; g.x += (tx - g.x)/d*v*dt; g.y += (ty - g.y)/d*v*dt; }
     if (Math.hypot(g.x - P.x, g.y - P.y) > 520) { g.x = P.x + rand(-60,60); g.y = P.y + rand(-60,60); }
     g.face = tx >= g.x ? 1 : -1; g.atk -= dt;
@@ -668,6 +674,10 @@ function updateGolems(dt) {
       if (g.evo) ring(g.x, g.y, 150, '#fde68a');
     }
     if (!g.evo) for (const e of enemies) if (!(e.hal > 0) && !(e.stun > 0) && dist2(g, e) < (g.r + e.r + 4)**2) g.hp -= e.dmg * dt * 1.4;
+  }
+  for (let i = 0; i < M2.golems.length; i++) for (let j = i + 1; j < M2.golems.length; j++) {   // 골렘끼리 겹치지 않게 밀어냄
+    const a = M2.golems[i], b = M2.golems[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = a.r + b.r + 50;
+    if (d < min) { const push = (min - d) * dt * 2; a.x -= dx/d*push; a.y -= dy/d*push; b.x += dx/d*push; b.y += dy/d*push; }
   }
   for (const g of M2.golems) if (g.hp <= 0) for (let i = 0; i < 14; i++) particles.push({ s:rand(3,7), x:g.x, y:g.y, vx:rand(-120,120), vy:rand(-120,120), t:0.5, c:['#78350f','#a16207','#57534e'][i % 3] });
   M2.golems = M2.golems.filter(g => g.hp > 0);
@@ -3025,7 +3035,7 @@ const SKILL_STATS = {
   fireball: l => l >= 7 ? [['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.6, 'cd']]
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
-                          : [['최대 동시 골렘', 10, '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 6 - 0.6*l, 'cd']],
+                          : [['최대 동시 골렘', 10, '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '인접한 적' : '없음']],
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', l >= 7 ? 3 : 3.2 - 0.25*l, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
@@ -3122,8 +3132,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.2.1';
+const VERSION = '2.2.2';
 const CHANGELOG = [
+  { v:'2.2.2', date:'2026-11-29', items:[
+    '흙골렘 소환 간격 증가, 골렘마다 담당 방향을 나눠 사방으로 퍼져 공격',
+  ] },
   { v:'2.2.1', date:'2026-11-29', items:[
     '전자기장: 번개 줄기가 적이 있는 방향으로 뻗음',
     '고원 상점의 마도서 확률을 닌자 스크롤과 분리 (0부터 시작)',
