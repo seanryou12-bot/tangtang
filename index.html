@@ -903,9 +903,9 @@ function updateSwords(dt) {
   }
   M2.swords = M2.swords.filter(w => w.stay > 0);
   if (lvl('holysword') >= 7) {              // 산달폰: 회전하는 거대한 검
-    P.sAng = (P.sAng || 0) + dt * 4.6; P.sHits = P.sHits || new Map();
+    P.sAng = (P.sAng || 0) + dt * 7; P.sHits = P.sHits || new Map();
     let healed = 0;
-    for (const e of enemies) if (e.hp > 0 && onLine(e, P.x, P.y, P.sAng, SANDAL_LEN, 82) && time - (P.sHits.get(e) || -9) > 0.35) {
+    for (const e of enemies) if (e.hp > 0 && onLine(e, P.x, P.y, P.sAng, SANDAL_LEN, 110) && time - (P.sHits.get(e) || -9) > 0.3) {
       P.sHits.set(e, time); damageEnemy(e, 170, -Math.sin(P.sAng)*220, Math.cos(P.sAng)*220); healed += 3;
       particles.push({ x:e.x, y:e.y, vx:rand(-120,120), vy:rand(-120,120), t:0.25, c:'#d8b4fe' });
     }
@@ -913,7 +913,7 @@ function updateSwords(dt) {
     if (P.sHits.size > 600) P.sHits.clear();
   }
 }
-const SANDAL_LEN = 370;
+const SANDAL_LEN = 490;
 function drawBlade(len, evo) {              // 원점(손잡이)에서 +x 방향으로 뻗는 검
   const w = len * (evo ? 0.11 : 0.16), g0 = len * 0.2;
   ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = OUT;
@@ -963,7 +963,7 @@ function updateMap2(dt, cm) {
   cast('sonic',     emitSonic,    l => l >= 7 ? 1.2 : 2.4 - 0.18*l);
   cast('fireball',  fireFireball, l => l >= 7 ? 2.6 : 1.8 - 0.15*l);
   cast('emfield',   castArcs,     l => l >= 7 ? 0.8 : 1.0);
-  cast('railgun',   fireRail,     l => l >= 7 ? 3.0 : 3.2 - 0.25*l);
+  cast('railgun',   fireRail,     l => (l >= 7 ? 3.0 : 3.2 - 0.25*l) / 3);
   if (lvl('palm') && lvl('palm') < 7) cast('palm', firePalm, l => 1.7 - 0.09*l);
   if (lvl('holysword') && lvl('holysword') < 7) cast('holysword', callSword, l => 5.2 - 0.45*l);
   cast('poison',    emitPoison,   l => l >= 7 ? 5 : 4 - 0.3*l);
@@ -2027,6 +2027,21 @@ function brick0() {
 }
 
 Object.assign(ICONS, {
+  sonicist() {
+    sh('#0f766e', () => poly([[-.55,.4],[.55,.4],[.62,.98],[-.62,.98]]));                      // 로브
+    sh('#5eead4', () => poly([[-.14,.45],[.14,.45],[0,.82]]), .05);
+    sh('#ffe0bd', () => circ(0, -.14, .62));
+    sh('#7dd3fc', () => poly([[-.62,-.3],[-.5,-.7],[-.15,-.55],[0,-.86],[.2,-.58],[.52,-.74],[.62,-.28],[.3,-.4],[-.2,-.36]]), .07);   // 하늘색 머리
+    ctx.strokeStyle = OUT; ctx.lineWidth = .26; ctx.beginPath(); ctx.arc(0, -.18, .72, Math.PI*1.04, Math.PI*1.96); ctx.stroke();   // 헤드폰 밴드
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = .14; ctx.beginPath(); ctx.arc(0, -.18, .72, Math.PI*1.04, Math.PI*1.96); ctx.stroke();
+    sh('#334155', () => ell(-.68, -.08, .18, .28)); sh('#334155', () => ell(.68, -.08, .18, .28));
+    sh('#22d3ee', () => circ(-.68, -.08, .09), .04); sh('#22d3ee', () => circ(.68, -.08, .09), .04);
+    eye(-.22, -.08, .15); eye(.22, -.08, .15); blush(-.38, .12); blush(.38, .12);
+    sh('#7f1d1d', () => ell(0, .23, .09, .11), .05);                                          // 노래하는 입
+    ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = .07; [.2, .34].forEach(r => { ctx.beginPath(); ctx.arc(.62, .5, r, -.7, .7); ctx.stroke(); ctx.beginPath(); ctx.arc(-.62, .5, r, Math.PI - .7, Math.PI + .7); ctx.stroke(); });
+  },
+});
+Object.assign(ICONS, {
   holySword() { sh('#fefce8', () => poly([[-.16,.2],[-.16,-.68],[0,-.98],[.16,-.68],[.16,.2]]), .1); ln(0, -.7, 0, .1, '#fbbf24', .07); sh('#f59e0b', () => poly([[-.56,.2],[.56,.2],[.46,.4],[-.46,.4]])); sh('#92400e', () => poly([[-.1,.4],[.1,.4],[.1,.76],[-.1,.76]]), .08); sh('#fde047', () => circ(0, .84, .14), .07); },
   sandalphon() { ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 18; ctx.save(); ctx.rotate(Math.PI/4); sh('#ede9fe', () => poly([[-.18,.25],[-.18,-.7],[0,-1.05],[.18,-.7],[.18,.25]]), .09); ctx.shadowBlur = 0; sh('#6b21a8', () => poly([[-.6,.25],[.6,.25],[.48,.45],[-.48,.45]])); sh('#3b0764', () => poly([[-.1,.45],[.1,.45],[.1,.78],[-.1,.78]]), .07); sh('#c084fc', () => circ(0, .86, .14), .06); ctx.strokeStyle = '#9333ea'; ctx.lineWidth = .1; ctx.beginPath(); for (let i = 0; i <= 24; i++) { const y = .2 - i*.044, x = Math.sin(i*.75)*.27; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.restore(); },
 });
@@ -2981,7 +2996,7 @@ const CHARS = [
   { id:'summoner', name:'소환사',       icon:'summonerC', start:'summoner',  cost:40000, desc:'정령 소환으로 시작' },
 ];
 const CHARS2 = [
-  { id:'sonicist', map:2, name:'음파술사',   icon:'striker', start:'sonic',    cost:0,     desc:'2번 맵 기본 캐릭터' },
+  { id:'sonicist', map:2, name:'음파술사',   icon:'sonicist', start:'sonic',    cost:0,     desc:'2번 맵 기본 캐릭터' },
   { id:'pyro',     map:2, name:'화염술사',   icon:'mage',    start:'fireball', cost:30000, desc:'파이어볼로 시작' },
   { id:'tesla',    map:2, name:'전기 기술자', icon:'robot',   start:'emfield',  cost:30000, desc:'전자기장으로 시작' },
 ];
@@ -3129,7 +3144,7 @@ const SKILL_STATS = {
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
                           : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '가까운 적(260 이내)' : '없음']],
-  railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', l >= 7 ? 3 : 3.2 - 0.25*l, 'cd']],
+  railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', (l >= 7 ? 3 : 3.2 - 0.25*l) / 3, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
                           : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
   frost:    l => [['오라 반경', l >= 7 ? 250 : 90 + 20*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 75 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음']],
@@ -3141,7 +3156,7 @@ const SKILL_STATS = {
   curse:    l => [['지속 피해(매초)', l >= 7 ? 40 : 3 + 3*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 100 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
   gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 105, '']]
                           : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
-  holysword:l => l >= 7 ? [['검 길이', 370, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.35, '초']]
+  holysword:l => l >= 7 ? [['검 길이', 490, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
                           : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
   dmgup:    l => [['모든 공격력 증가', 5*l, '%']],
 };
@@ -3226,8 +3241,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.3.1';
+const VERSION = '2.3.2';
 const CHANGELOG = [
+  { v:'2.3.2', date:'2026-11-29', items:[
+    '산달폰 더 크게, 더 빠르게 회전',
+    '전자포 쿨타임 1/3로 단축',
+    '음파술사 모습 변경 (헤드폰을 쓴 연주자)',
+  ] },
   { v:'2.3.1', date:'2026-11-29', items:[
     '산달폰: 크기·회전 속도 증가, 타격당 회복 3, 검 뒤의 회전 잔상 제거',
     '연쇄 전자기장: 가까운 적들로 계속 퍼져나가고 파란색으로 변경',
@@ -3626,7 +3646,7 @@ function drawMaps() {
     const px = x + 16, py = y + 16, pw = cw - 32, ph = 130, t = pw / 6;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { ctx.fillStyle = (r + c) & 1 ? m.c1 : m.c2; ctx.fillRect(px + c*t, py + r*ph/3, t + 1, ph/3 + 1); }
     if (m.id === 2) { ctx.strokeStyle = '#a8362f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px + 20, py + 30); ctx.lineTo(px + 70, py + 55); ctx.lineTo(px + 90, py + 100); ctx.moveTo(px + pw - 30, py + 20); ctx.lineTo(px + pw - 70, py + 60); ctx.lineTo(px + pw - 55, py + 110); ctx.stroke(); }
-    if (open) icon(m.id === 2 ? 'striker' : 'ninja', x + cw/2, py + ph/2, 64);
+    if (open) icon(m.id === 2 ? 'sonicist' : 'ninja', x + cw/2, py + ph/2, 64);
     else {   // 자물쇠
       ctx.fillStyle = '#000a'; ctx.fillRect(px, py, pw, ph);
       ctx.strokeStyle = '#ddd'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x + cw/2, py + ph/2 - 10, 20, Math.PI, 0); ctx.stroke();
