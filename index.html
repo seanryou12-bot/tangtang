@@ -148,7 +148,7 @@ function nearest(from, list, maxD = Infinity) {
 const SAVE_KEY = 'tangtang_save_v1';
 let SAVE = { gold:0, up:{}, aff:{}, chars:{ ninja:true }, char:'ninja' };
 // 계정: CLOUD 설정이 비어 있으면 이 브라우저(localStorage)에만, 채우면 Supabase 에 저장해 어느 기기에서나 로그인 (supabase.sql 참고)
-const CLOUD = { url:'', key:'' };   // Project URL, publishable(anon) key — 공개용 키만! secret/service_role 키는 절대 넣지 말 것
+const CLOUD = { url:'https://nawmzlxmxsymojpmsqgz.supabase.co', key:'sb_publishable_Xc4DRa19WZ8wz-_3GnfrYg_tM0ZIbJM' };   // Project URL, publishable(anon) key — 공개용 키만! secret/service_role 키는 절대 넣지 말 것
 const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 const CLOUD_KEY = 'tangtang_cloud_v1';
 let SES = null, saveSeq = 0, syncTimer = null, syncing = false, cloudMsg = '';   // SES: { name, token, rev, dirty, save }
@@ -3760,8 +3760,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.6.2';
+const VERSION = '2.7.0';
 const CHANGELOG = [
+  { v:'2.7.0', date:'2026-11-30', items:[
+    '온라인 계정: 어느 기기에서나 같은 아이디로 로그인',
+    '예전에 이 브라우저에서 만든 계정은 같은 아이디·비밀번호로 가입하면 기록이 옮겨짐',
+  ] },
   { v:'2.6.2', date:'2026-11-29', items:[
     '보석이 많이 쌓여도 느려지지 않게 개선: 가까운 보석은 큰 보석 하나로 합쳐지고(경험치는 그대로), 그리기 최적화',
   ] },
