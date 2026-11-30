@@ -388,7 +388,7 @@ const UPGRADES = {
               evo:{ name:'산달폰',        icon:'sandalphon', desc:'보라색 줄기로 장식된 거대한 검이 주위를 회전하며 적을 썰고, 공격할 때마다 체력 3 회복' } },
   parasite: { name:'기생검',   map:2, icon:'parasite', max:8,
               desc: l => l===0 ? '허공의 기생검이 가까운 적을 벤다. 레벨마다 체력 -25, 최대 레벨에서 자동 사냥' : l >= 7 ? '???' : '피해·감지 범위·공격 속도 증가, 체력 -25',
-              evo:{ name:'기생자',        icon:'parasiteEvo', desc:'← → 동시 입력(모바일은 버튼)으로 자동 사냥 10초: 플레이어를 끌고 돌진, 적이 많은 곳에서 연속 베기. 사냥 중 무적, 쿨타임 20초' } },
+              evo:{ name:'기생자',        icon:'parasiteEvo', desc:'← → 동시에(모바일은 버튼) 10초 자동 사냥: 돌진·연속 베기, 무적. 쿨타임 20초' } },
   dmgup:    { name:'공격력 강화', icon:'powerup', desc: l => l===0 ? '모든 공격력 +5% (레벨 제한 없음)' : '모든 공격력 +5% 추가', evo:null },
   soccer:   { name:'축구공',     icon:'ball', desc: l => l===0 ? '적들 사이를 튕겨 다니는 축구공을 찬다' : '레벨마다 공 +1개, 공 크기·튕기는 횟수·피해 증가',
               evo:{ name:'불꽃 슈팅',   icon:'ballEvo', desc:'불타는 거대 축구공 6개가 15번씩 튕기며 폭발한다' } },
@@ -3720,9 +3720,17 @@ function drawLevelUp() {
   ctx.fillStyle = '#000b'; ctx.fillRect(0, 0, W, H);
   text('LEVEL UP!', W/2, H/2 - 150, 44, '#ffd54a');
   text('보상을 선택하세요 (클릭 또는 1·2·3)', W/2, H/2 - 115, 16, '#ccc');
-  button('스킬 도감 [C]', W/2 - 170, H/2 + 168, 160, 40, openCodex, '#7a4fd6');
-  button('적 도감 [E]', W/2 + 10, H/2 + 168, 160, 40, openBest, '#b04a4a');
-  const cw = 210, ch = 240, gap = 24, total = lvChoices.length*cw + (lvChoices.length-1)*gap;
+  const cw = 210, gap = 24;
+  ctx.font = '13px sans-serif';
+  const texts = lvChoices.map(k => {                       // 설명을 카드 폭에 맞게 줄바꿈
+    const u = UPGRADES[k], lv = P.w[k], lines = []; let line = '';
+    for (const w of (lv === 6 && u.evo ? u.evo.desc : u.desc(lv)).split(' ')) { const t = line + w + ' '; if (line && ctx.measureText(t).width > cw - 24) { lines.push(line); line = w + ' '; } else line = t; }
+    lines.push(line); return lines;
+  });
+  const ch = Math.max(240, 178 + Math.max(0, ...texts.map(t => t.length - 1)) * 18 + 18), by = H/2 - 90 + ch + 18;
+  button('스킬 도감 [C]', W/2 - 170, by, 160, 40, openCodex, '#7a4fd6');
+  button('적 도감 [E]', W/2 + 10, by, 160, 40, openBest, '#b04a4a');
+  const total = lvChoices.length*cw + (lvChoices.length-1)*gap;
   cardRects = [];
   lvChoices.forEach((k, i) => {
     const x = W/2 - total/2 + i*(cw+gap), y = H/2 - 90;
@@ -3738,9 +3746,7 @@ function drawLevelUp() {
     text(shown.name, x + cw/2, y + 125, 21, evo ? '#ffd54a' : '#fff');
     text(lv === 0 ? 'NEW!' : evo ? '★ 진화! MAX' : `Lv ${lv} → ${lv+1}`, x + cw/2, y + 150, 15, lv === 0 ? '#7f7' : '#ffd54a');
     ctx.font = '13px sans-serif'; ctx.fillStyle = '#ddd'; ctx.textAlign = 'center';
-    const words = (evo ? u.evo.desc : u.desc(lv)).split(' '); let line = '', yy = y + 178;
-    for (const w of words) { const t = line + w + ' '; if (ctx.measureText(t).width > cw - 24) { ctx.fillText(line, x + cw/2, yy); line = w + ' '; yy += 18; } else line = t; }
-    ctx.fillText(line, x + cw/2, yy);
+    texts[i].forEach((t, n) => ctx.fillText(t, x + cw/2, y + 178 + n*18));
   });
 }
 
@@ -4028,8 +4034,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.10.1';
+const VERSION = '2.10.2';
 const CHANGELOG = [
+  { v:'2.10.2', date:'2026-11-30', items:[
+    '레벨 업 카드의 긴 설명이 삐져나오던 문제 수정',
+  ] },
   { v:'2.10.1', date:'2026-11-30', items:[
     '파멸의 손아귀 즉사 조건: 체력 100 이하 → 최대 체력의 20% 이하',
     '오크 족장의 도끼가 족장의 현재 위치로 돌아옴',
