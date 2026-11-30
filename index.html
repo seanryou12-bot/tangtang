@@ -550,7 +550,7 @@ const BOSS_KITS = [
 ];
 function spawnBoss(idx) {
   const b = bossesOf(MAPID)[idx - 1], p = ringPos(80);
-  const pw = Math.max(0, powerLv() - 10), hp = 21000 * [1.0, 1.5, 3.5, 5.0, 6.5][idx - 1] * (1 + 0.035 * pw) * (MAPID === 2 ? 1.2 : 1) * lateBoost(time, MAPID);   // 스킬이 많을수록 보스도 단단, 2번 맵 보스는 +20%
+  const pw = Math.max(0, powerLv() - 10), hp = 21000 * [1.0, 1.5, 3.5, 5.0, 6.5][idx - 1] * (1 + 0.035 * pw) * (MAPID === 2 ? (idx >= 2 ? 1.44 : 1.2) : 1) * lateBoost(time, MAPID);   // 스킬이 많을수록 보스도 단단, 2번 맵 보스는 +20% (2번째부터 +44%)
   enemies.push({ type:'boss', boss:true, final:idx === 5, kit:b.kit || BOSS_KITS[idx - 1], shot:b.shot, shots:0, name:b.name, idx, x:p.x, y:p.y, hp, maxHp:hp, speed:55 + idx*4,
     dmg:(30 + idx*8) * (1 + time / 300), r:48, size:120, icon:b.icon, gem:5, flash:0, hitCd:0, gHit:0, kx:0, ky:0, kbMul:0.05,
     atkT:3, dashT:0, windT:0, dx:0, dy:0, spiralT:0, spiralCd:0, spiralA:0 });
@@ -1065,7 +1065,7 @@ function updateTornado(dt) {
     o.t -= dt; o.tick -= dt;
     if (!o.tg || o.tg.hp <= 0 || dist2(o, o.tg) < 40*40) { const c = enemies.filter(e => e.hp > 0 && dist2(P, e) < 480*480); o.tg = c.length ? c[Math.floor(Math.random()*c.length)] : null; }
     const tx = o.tg ? o.tg.x : P.x, ty = o.tg ? o.tg.y : P.y, d = Math.hypot(tx - o.x, ty - o.y) || 1;
-    o.x += (tx - o.x)/d*190*dt; o.y += (ty - o.y)/d*190*dt;
+    o.x += (tx - o.x)/d*380*dt; o.y += (ty - o.y)/d*380*dt;
     if (o.tick <= 0) { o.tick = 0.25; for (const e of enemies) { const dx = e.x - o.x, dy = e.y - o.y, dd = Math.hypot(dx, dy) || 1; if (dd < o.r + e.r) damageEnemy(e, 55, (dx - dy)/dd*240, (dy + dx)/dd*240); } }
   }
   M2.tors = M2.tors.filter(o => o.t > 0);
@@ -3368,7 +3368,7 @@ function drawEvoFX() {
       for (const off of [-12, 0, 12]) {
         const pts = [[P.x, P.y], ...tr.map((t, i) => { const j = off + (Math.random() - 0.5) * 18; return [t.x + nx * j, t.y + ny * j]; })];
         ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
-        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = off ? 4 : 7; ctx.stroke();
+        ctx.shadowColor = '#facc15'; ctx.shadowBlur = 14; ctx.strokeStyle = '#facc15'; ctx.lineWidth = off ? 4 : 7; ctx.stroke();
         ctx.shadowBlur = 0; ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = off ? 1.5 : 3; ctx.stroke();
       }
     }
@@ -4049,8 +4049,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.12.0';
+const VERSION = '2.12.1';
 const CHANGELOG = [
+  { v:'2.12.1', date:'2026-11-30', items:[
+    '토네이도 이동 속력 증가',
+    '질풍 신발의 번개 줄기를 노란색으로 변경',
+    '붉은 고원 보스 체력 증가 (임프 여왕부터 20%)',
+  ] },
   { v:'2.12.0', date:'2026-11-30', items:[
     '붉은 고원 후반(6분 이후) 적·보스 체력 대폭 증가',
     '숨겨진 요소 조정',
@@ -4402,10 +4407,10 @@ const BOSS_DEX = [
 ];
 const BOSS_DEX2 = [
   { name:'오크 족장',     icon:'orcchief',  mul:1.2, desc:'도약 내려찍기(붉은 원 예고), 되돌아오는 도끼, 함성(주변 적 강화와 오크 소환), 돌진을 씁니다.' },
-  { name:'임프 여왕',     icon:'impqueen',  mul:1.8, desc:'따라오는 마법 구슬, 틈이 있는 충격파 고리, 졸개 소환, 조준 사격을 씁니다.' },
-  { name:'용암 드레이크', icon:'lavadrake', mul:4.2, desc:'휩쓰는 화염 숨결, 용암 웅덩이, 도약 내려찍기, 화염 낙하를 씁니다.' },
-  { name:'대마법사',      icon:'archmage',  mul:6.0, desc:'순간이동, 십자 번개, 부채꼴 번개, 따라오는 구슬, 충격파 고리를 씁니다.' },
-  { name:'화산의 마왕',   icon:'demonlord', mul:7.8, desc:'화염 숨결, 용암 웅덩이, 충격파, 십자 번개, 도약, 마법 구슬, 소환, 돌진을 씁니다. 처치하면 게임 클리어!' },
+  { name:'임프 여왕',     icon:'impqueen',  mul:2.16, desc:'따라오는 마법 구슬, 틈이 있는 충격파 고리, 졸개 소환, 조준 사격을 씁니다.' },
+  { name:'용암 드레이크', icon:'lavadrake', mul:5.04, desc:'휩쓰는 화염 숨결, 용암 웅덩이, 도약 내려찍기, 화염 낙하를 씁니다.' },
+  { name:'대마법사',      icon:'archmage',  mul:7.2, desc:'순간이동, 십자 번개, 부채꼴 번개, 따라오는 구슬, 충격파 고리를 씁니다.' },
+  { name:'화산의 마왕',   icon:'demonlord', mul:9.36, desc:'화염 숨결, 용암 웅덩이, 충격파, 십자 번개, 도약, 마법 구슬, 소환, 돌진을 씁니다. 처치하면 게임 클리어!' },
 ];
 let bestMap = 1;
 const bestList = () => [...(bestMap === 2 ? ENEMY_DEX2 : ENEMY_DEX).map(e => ({ ...e, icon:ENEMY_TYPES[e.k].icon })), ...(bestMap === 2 ? BOSS_DEX2 : BOSS_DEX).map((b, i) => ({ ...b, boss:i + 1, from:'보스 ' + (i + 1) }))];
