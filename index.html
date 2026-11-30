@@ -32,6 +32,7 @@ const keys = {};
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
+  if (!e.repeat && (e.code === 'KeyF' || k === 'f') && state === 'play') toggleSpeed();   // F: 5배속
   if (!e.repeat && (k === 'arrowleft' || k === 'arrowright') && keys['arrowleft'] && keys['arrowright']) toggleHunt();   // ←→ 동시: 기생자 자동 사냥
   if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
   if (state === 'auth') { authKey(e); return; }
@@ -83,6 +84,7 @@ cv.addEventListener('click', e => {
     else if (!infoCard || ex < infoCard.x || ex > infoCard.x + infoCard.w || ey < infoCard.y || ey > infoCard.y + infoCard.h) state = infoFrom;
   } else if (state === 'play' || state === 'pause') {
     if (pauseRect && ex >= pauseRect.x && ex <= pauseRect.x + pauseRect.w && ey >= pauseRect.y && ey <= pauseRect.y + pauseRect.h) { state = state === 'play' ? 'pause' : 'play'; return; }
+    if (inRect(speedRect, ex, ey)) { if (Date.now() - speedTouchAt > 800) toggleSpeed(); return; }
     if (inRect(huntRect, ex, ey)) { if (Date.now() - huntTouchAt > 800) toggleHunt(); return; }
     const h = hudRects.find(r => ex >= r.x && ex <= r.x + r.w && ey >= r.y && ey <= r.y + r.h);
     if (enemyRect && ex >= enemyRect.x && ex <= enemyRect.x + enemyRect.w && ey >= enemyRect.y && ey <= enemyRect.y + enemyRect.h) openBest();
@@ -96,6 +98,9 @@ cv.addEventListener('click', e => {
 
 // ---------- 터치 (모바일 모드) ----------
 let touchStick = null, touchDrag = null, noClickUntil = 0, pauseRect = null, huntRect = null, huntTouchAt = 0;
+let speedRect = null, speedTouchAt = 0, gameSpeed = 1;      // 게임 배속 (1 또는 5)
+const FAST = 5;
+const toggleSpeed = () => { if (state === 'play') gameSpeed = gameSpeed === 1 ? FAST : 1; };
 const inRect = (r, x, y) => !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 const STICK_R = 60;   // 조이스틱 반경: 이보다 멀리 끌면 기준점이 따라와 방향 전환이 빠름
 const SCROLLERS = {
@@ -107,6 +112,7 @@ const SCROLLERS = {
 cv.addEventListener('touchstart', e => {
   const t = e.changedTouches[0], x = t.clientX / SCALE, y = t.clientY / SCALE;
   mouse.x = x; mouse.y = y;
+  if (state === 'play' && inRect(speedRect, x, y)) { speedTouchAt = Date.now(); toggleSpeed(); return; }
   if (state === 'play' && inRect(huntRect, x, y)) { huntTouchAt = Date.now(); toggleHunt(); return; }
   if (MODE === 'mobile' && state === 'play' && !touchStick) touchStick = { id:t.identifier, sx:x, sy:y, x, y };
   touchDrag = { id:t.identifier, y0:y, y, moved:false };
@@ -3671,6 +3677,11 @@ function drawHUD() {
   // 스킬 슬롯 (줄바꿈, 클릭하면 설명)
   hudRects = [];
   codexRect = { x:W - 76, y:122, w:60, h:26 };
+  speedRect = { x:W - 148, y:156, w:66, h:40 };
+  { const r = speedRect, on = gameSpeed > 1;
+    ctx.fillStyle = on ? '#b45309' : '#0009'; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 8); ctx.fill();
+    ctx.strokeStyle = on ? '#fde047' : '#ffffff55'; ctx.lineWidth = 2; ctx.stroke();
+    text(on ? '▶▶ x' + FAST : '▶ x1', r.x + r.w/2, r.y + 20, 15, on ? '#fff' : '#ddd'); text(MODE === 'mobile' ? '배속' : '배속 [F]', r.x + r.w/2, r.y + 34, 10, '#cbd5e1'); }
   pauseRect = null;
   if (MODE === 'mobile') {
     pauseRect = { x:W - 76, y:156, w:60, h:40 };
@@ -4049,8 +4060,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.12.1';
+const VERSION = '2.13.0';
 const CHANGELOG = [
+  { v:'2.13.0', date:'2026-11-30', items:[
+    '5배속 기능: 화면 오른쪽 위 배속 버튼 또는 F 키',
+  ] },
   { v:'2.12.1', date:'2026-11-30', items:[
     '토네이도 이동 속력 증가',
     '질풍 신발의 번개 줄기를 노란색으로 변경',
@@ -4654,7 +4668,8 @@ function loop(now) {
   else if (state === 'auth') drawAuth();
   else if (state === 'maps') drawMaps();
   else {
-    if (state === 'play') update(dt);
+    // 배속: 같은 간격의 갱신을 여러 번 해서 모든 것이 똑같이 빨라짐 (레벨 업 등으로 멈추면 중단)
+    for (let i = 0; i < gameSpeed && state === 'play'; i++) update(dt);
     drawWorld(); drawHUD();
     if (state === 'levelup') drawLevelUp();
     if (state === 'over') drawOver();
