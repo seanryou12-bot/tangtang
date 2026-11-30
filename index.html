@@ -381,7 +381,7 @@ const UPGRADES = {
   firearrow:{ name:'불꽃화살', map:2, icon:'firearrow', desc: l => l===0 ? '불화살을 쏘고 착탄 지점에 불길을 남긴다' : '화살 수·불길 범위·피해·쿨타임 향상',
               evo:{ name:'메테오',        icon:'meteor', desc:'하늘에서 수많은 운석이 떨어져 범위 피해를 주고 땅에 불을 붙인다' } },
   curse:    { name:'죽음의 저주', map:2, icon:'curse', desc: l => l===0 ? '모든 적에게 지속 피해, 매초 1% 확률로 즉사' : '피해·즉사 확률 증가',
-              evo:{ name:'파멸의 손아귀', icon:'curseEvo', desc:'체력 100 이하의 적은 그림자 속 하얀 손에 끌려가 즉사한다' } },
+              evo:{ name:'파멸의 손아귀', icon:'curseEvo', desc:'체력이 20% 이하로 떨어진 적은 그림자 속 하얀 손에 끌려가 즉사한다' } },
   gravity:  { name:'중력탄',   map:2, icon:'gravity', desc: l => l===0 ? '적을 끌어모으는 중력탄. 중심에 가까울수록 피해가 크다' : '중력탄 수·피해·쿨타임·범위 향상',
               evo:{ name:'중력장',        icon:'gravityEvo', desc:'플레이어 주위 6곳에 중력장이 열려 적을 모으고 강력한 피해를 준다' } },
   holysword:{ name:'신성한 검', map:2, icon:'holySword', desc: l => l===0 ? '일정 시간마다 거대한 검이 하늘에서 떨어진다. 맞은 적 하나당 체력 10 회복' : '크기·범위·피해·회복량 증가, 쿨타임 감소',
@@ -596,7 +596,7 @@ function bossAI(e, dt) {
       hazards.push({ x:P.x, y:P.y, r:150, t:1.0, tmax:1.0, dmg:e.dmg });
     } else if (atk === 'axes') {                             // 되돌아오는 도끼
       for (let i = -2; i <= 2; i++) { const a = aim + i*0.38, c = Math.cos(a), n = Math.sin(a);
-        ebullets.push({ x:e.x, y:e.y, vx:c*540, vy:n*540, ax:-c*470, ay:-n*470, life:2.3, r:14, dmg:e.dmg*0.35, kind:'axe' }); }
+        ebullets.push({ x:e.x, y:e.y, vx:c*540, vy:n*540, owner:e, ux:c, uy:n, age:0, life:6, r:14, dmg:e.dmg*0.35, kind:'axe' }); }
     } else if (atk === 'warcry') {                           // 함성: 주변 적 강화 + 오크 소환
       for (let i = 0; i < 3; i++) spawnEnemy('redorc', { x:e.x + rand(-150,150), y:e.y + rand(-150,150) });
       for (const o of enemies) if (!o.boss && dist2(e, o) < 600*600) o.rage = 5;
@@ -1189,7 +1189,7 @@ function updateCurse(dt) {
       if (!e.boss && e.hp > 0 && Math.random() < curseChance(lv)) doom(e);
     }
   }
-  if (evo) for (const e of enemies) if (!e.boss && e.hp > 0 && e.hp <= 100) doom(e);
+  if (evo) for (const e of enemies) if (!e.boss && e.hp > 0 && e.hp <= e.maxHp * 0.2) doom(e);
 }
 // 12. 중력탄: 적을 끌어모으고 중심일수록 큰 피해. MAX 중력장: 주위 6곳에 중력장
 function fireGravity() {
@@ -2137,7 +2137,15 @@ function update(dt) {
   // 적 탄환
   for (const b of ebullets) {
     const bs = lvl('shield') && dist2(b, P) < shieldR()**2 ? 1 - shieldSlow() : 1;   // 방어막 안 탄환 둔화
-    if (b.ax !== undefined) { b.vx += b.ax*dt*bs; b.vy += b.ay*dt*bs; }          // 도끼: 되돌아옴
+    if (b.owner) {                                                                // 도끼: 날아갔다가 족장의 현재 위치로 돌아옴
+      b.age += dt*bs;
+      if (b.age < 1) { b.vx = b.ux*540*(1 - b.age); b.vy = b.uy*540*(1 - b.age); }
+      else {
+        const od = Math.hypot(b.owner.x - b.x, b.owner.y - b.y) || 1, v = Math.min(700, 120 + 600*(b.age - 1));
+        if (b.owner.hp <= 0 || od <= v*dt*bs + 20) { b.life = 0; continue; }
+        b.vx = (b.owner.x - b.x)/od*v; b.vy = (b.owner.y - b.y)/od*v;
+      }
+    }
     if (b.home > 0) {                                                             // 마법 구슬: 유도
       b.home -= dt;
       const cur = Math.atan2(b.vy, b.vx), diff = Math.atan2(P.y - b.y, P.x - b.x) - cur, turn = Math.max(-2.2*dt, Math.min(2.2*dt, Math.atan2(Math.sin(diff), Math.cos(diff)))), v = Math.hypot(b.vx, b.vy);
@@ -3930,7 +3938,7 @@ const SKILL_STATS = {
   halluc:   l => [['범위(반경)', l >= 7 ? 650 : 270 + 50*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
   firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.4, 'cd']]
                           : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
-  curse:    l => [['지속 피해(매초)', l >= 7 ? 30 : 2 + 2*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 100 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
+  curse:    l => [['지속 피해(매초)', l >= 7 ? 30 : 2 + 2*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 20% 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
   gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 105, '']]
                           : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
   holysword:l => l >= 7 ? [['검 길이', 490, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
@@ -4020,8 +4028,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.10.0';
+const VERSION = '2.10.1';
 const CHANGELOG = [
+  { v:'2.10.1', date:'2026-11-30', items:[
+    '파멸의 손아귀 즉사 조건: 체력 100 이하 → 최대 체력의 20% 이하',
+    '오크 족장의 도끼가 족장의 현재 위치로 돌아옴',
+  ] },
   { v:'2.10.0', date:'2026-11-30', items:[
     '환각에 걸린 원거리 적은 다른 적에게 원거리 공격',
     '불씨 도마뱀·바위 전갈 그림 개선',
