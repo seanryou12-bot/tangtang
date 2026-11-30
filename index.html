@@ -412,21 +412,21 @@ const ENEMY_TYPES = {
 };
 // 2번 맵(붉은 고원) 전용 적. like: 보석·골드·체력 증가 방식을 따르는 1번 맵 적
 Object.assign(ENEMY_TYPES, {
-  husk:       { icon:'husk',       hp:10,   speed:48,  dmg:8,  r:15, size:32,  gem:1,  like:'zombie' },
-  lizard:     { icon:'lizard',     hp:8,    speed:105, dmg:6,  r:13, size:30,  gem:1,  like:'dog' },
-  scorpion:   { icon:'scorpion',   hp:5,    speed:80,  dmg:4,  r:9,  size:23,  gem:1,  like:'bug' },
-  redorc:     { icon:'redorc',     hp:55,   speed:58,  dmg:14, r:17, size:40,  gem:2,  like:'knight' },
-  hellhound:  { icon:'hellhound',  hp:40,   speed:135, dmg:16, r:15, size:36,  gem:2,  like:'wolf' },
-  wraith:     { icon:'wraith',     hp:70,   speed:150, dmg:28, r:17, size:44,  gem:4,  like:'reaper' },
-  ogre:       { icon:'ogre',       hp:160,  speed:40,  dmg:18, r:25, size:56,  gem:6,  like:'brute',    big:true, charger:true },
-  twinogre:   { icon:'twinogre',   hp:380,  speed:42,  dmg:30, r:31, size:76,  gem:10, like:'titan',    big:true, charger:true },
-  ogrelord:   { icon:'ogrelord',   hp:1200, speed:46,  dmg:40, r:37, size:90,  gem:20, like:'warlord',  big:true, charger:true },
-  magmagiant: { icon:'magmagiant', hp:3500, speed:36,  dmg:60, r:48, size:114, gem:40, like:'colossus', big:true },
-  pyromancer: { icon:'pyromancer', hp:30,   speed:55,  dmg:10, r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'fire' },
-  cryomancer: { icon:'cryomancer', hp:35,   speed:55,  dmg:8,  r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'ice' },
-  stormcaller:{ icon:'stormcaller',hp:35,   speed:55,  dmg:14, r:15, size:38,  gem:3,  like:'spitter',  ranged:true, cast:'bolt' },
-  healimp:    { icon:'healimp',    hp:30,   speed:70,  dmg:5,  r:12, size:30,  gem:3,  like:'knight',   support:'heal' },
-  buffimp:    { icon:'buffimp',    hp:30,   speed:70,  dmg:5,  r:12, size:30,  gem:3,  like:'knight',   support:'rage' },
+  husk:       { icon:'husk',       hp:12,   speed:48,  dmg:8,  r:15, size:32,  gem:1,  like:'zombie' },
+  lizard:     { icon:'lizard',     hp:10,    speed:105, dmg:6,  r:13, size:30,  gem:1,  like:'dog' },
+  scorpion:   { icon:'scorpion',   hp:6,    speed:80,  dmg:4,  r:9,  size:23,  gem:1,  like:'bug' },
+  redorc:     { icon:'redorc',     hp:66,   speed:58,  dmg:14, r:17, size:40,  gem:2,  like:'knight' },
+  hellhound:  { icon:'hellhound',  hp:48,   speed:135, dmg:16, r:15, size:36,  gem:2,  like:'wolf' },
+  wraith:     { icon:'wraith',     hp:84,   speed:150, dmg:28, r:17, size:44,  gem:4,  like:'reaper' },
+  ogre:       { icon:'ogre',       hp:192,  speed:40,  dmg:18, r:25, size:56,  gem:6,  like:'brute',    big:true, charger:true },
+  twinogre:   { icon:'twinogre',   hp:456,  speed:42,  dmg:30, r:31, size:76,  gem:10, like:'titan',    big:true, charger:true },
+  ogrelord:   { icon:'ogrelord',   hp:1440, speed:46,  dmg:40, r:37, size:90,  gem:20, like:'warlord',  big:true, charger:true },
+  magmagiant: { icon:'magmagiant', hp:4200, speed:36,  dmg:60, r:48, size:114, gem:40, like:'colossus', big:true },
+  pyromancer: { icon:'pyromancer', hp:36,   speed:55,  dmg:10, r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'fire' },
+  cryomancer: { icon:'cryomancer', hp:42,   speed:55,  dmg:8,  r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'ice' },
+  stormcaller:{ icon:'stormcaller',hp:42,   speed:55,  dmg:14, r:15, size:38,  gem:3,  like:'spitter',  ranged:true, cast:'bolt' },
+  healimp:    { icon:'healimp',    hp:36,   speed:70,  dmg:5,  r:12, size:30,  gem:3,  like:'knight',   support:'heal' },
+  buffimp:    { icon:'buffimp',    hp:36,   speed:70,  dmg:5,  r:12, size:30,  gem:3,  like:'knight',   support:'rage' },
 });
 const MAP2_OF = { zombie:'husk', dog:'lizard', bug:'scorpion', knight:'redorc', wolf:'hellhound', reaper:'wraith', spitter:'pyromancer', brute:'ogre', titan:'twinogre', warlord:'ogrelord', colossus:'magmagiant' };
 const foeOf = k => MAPID === 2 ? MAP2_OF[k] || k : k;   // 현재 맵에 맞는 적
@@ -3760,8 +3760,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.7.0';
+const VERSION = '2.7.1';
 const CHANGELOG = [
+  { v:'2.7.1', date:'2026-11-30', items:[
+    '붉은 고원 일반 적 체력 20% 증가',
+  ] },
   { v:'2.7.0', date:'2026-11-30', items:[
     '온라인 계정: 어느 기기에서나 같은 아이디로 로그인',
     '예전에 이 브라우저에서 만든 계정은 같은 아이디·비밀번호로 가입하면 기록이 옮겨짐',
