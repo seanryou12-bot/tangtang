@@ -523,12 +523,14 @@ function ringPos(extra = 40) {
   const a = Math.random() * Math.PI * 2, d = Math.hypot(W, H) / 2 + extra;
   return { x:P.x + Math.cos(a)*d, y:P.y + Math.sin(a)*d };
 }
+// 붉은 고원 후반 체력 추가 배수: 6분까지 1배, 9분 2배, 12분 약 3.8배, 15분 약 6.2배, 20분 약 11배
+const lateBoost = (t, m) => m === 2 ? 1 + Math.pow(Math.max(0, t - 360) / 180, 1.5) : 1;
 function spawnEnemy(type, at) {
   const t = ENEMY_TYPES[type], p = at || ringPos();
   const late = Math.max(0, time - 240);   // 4분까지는 체력 증가 없음 (이후 후반일수록 가파르게 강해짐)
   const like = t.like || type, big = like === 'brute' || like === 'titan' || like === 'warlord' || like === 'colossus';
   const pw = Math.max(0, powerLv() - 15);   // 스킬을 많이 모을수록 적도 단단해짐
-  const scale = (big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + 0.012 * pw) * (1 + Math.max(0, time - 420) / 300);   // 8분(거미 여왕 시기) 이후 적 체력 추가 증가
+  const scale = (big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + 0.012 * pw) * (1 + Math.max(0, time - 420) / 300) * lateBoost(time, MAPID) ** (big ? 0.6 : 1);   // 8분(거미 여왕 시기) 이후 적 체력 추가 증가
   
   enemies.push({ type, x:p.x, y:p.y,
     hp:t.hp*scale, maxHp:t.hp*scale, speed:t.speed*(1+Math.min(Math.max(0, time - 120)/350, 0.8)) * rand(.9,1.1),
@@ -548,7 +550,7 @@ const BOSS_KITS = [
 ];
 function spawnBoss(idx) {
   const b = bossesOf(MAPID)[idx - 1], p = ringPos(80);
-  const pw = Math.max(0, powerLv() - 10), hp = 21000 * [1.0, 1.5, 3.5, 5.0, 6.5][idx - 1] * (1 + 0.035 * pw) * (MAPID === 2 ? 1.2 : 1);   // 스킬이 많을수록 보스도 단단, 2번 맵 보스는 +20%
+  const pw = Math.max(0, powerLv() - 10), hp = 21000 * [1.0, 1.5, 3.5, 5.0, 6.5][idx - 1] * (1 + 0.035 * pw) * (MAPID === 2 ? 1.2 : 1) * lateBoost(time, MAPID);   // 스킬이 많을수록 보스도 단단, 2번 맵 보스는 +20%
   enemies.push({ type:'boss', boss:true, final:idx === 5, kit:b.kit || BOSS_KITS[idx - 1], shot:b.shot, shots:0, name:b.name, idx, x:p.x, y:p.y, hp, maxHp:hp, speed:55 + idx*4,
     dmg:(30 + idx*8) * (1 + time / 300), r:48, size:120, icon:b.icon, gem:5, flash:0, hitCd:0, gHit:0, kx:0, ky:0, kbMul:0.05,
     atkT:3, dashT:0, windT:0, dx:0, dy:0, spiralT:0, spiralCd:0, spiralA:0 });
@@ -856,7 +858,7 @@ function reviveWithGold() {            // 50골드로 부활 (판당 1회)
   if (!canPayRevive()) return;
   SAVE.gold -= REVIVE_COST; persist();
   P.ended = false; P.paidRevive = true; P.eaten = false;
-  if (P.ps && P.ps.mode === 'beast') { P.ps.x = P.x + 450; P.ps.grace = 2; }
+  if (P.ps && P.ps.mode === 'beast') { P.ps.x = P.x + 650; P.ps.grace = 2; }
   P.hp = P.maxHp; P.inv = 2.5; P.hurtT = 0;
   for (const e of enemies) {
     const d = Math.hypot(e.x - P.x, e.y - P.y) || 1;
@@ -1313,7 +1315,7 @@ function updateDevourer(dt, s, alive) {                  // 숨겨진 8레벨: �
     else {
       e.stun = Math.max(e.stun || 0, 0.1); meal.t -= dt; s.x = e.x; s.y = e.y; s.mouth += dt;
       if (Math.random() < dt*20) particles.push({ s:rand(3,6), x:e.x, y:e.y, vx:rand(-120,120), vy:rand(-120,120), t:0.3, c:'#000' });
-      if (meal.t <= 0) { e.hp = 0; s.meal = null; floaters.push({ x:e.x, y:e.y - e.r, txt:'냠', t:0.4 }); }
+      if (meal.t <= 0) { e.hp = 0; s.meal = null; }
     }
     return;
   }
@@ -1334,7 +1336,7 @@ function updateDevourer(dt, s, alive) {                  // 숨겨진 8레벨: �
   }
   particles.push({ s:rand(3,7), x:s.x + rand(-24,24), y:s.y + rand(-24,24), vx:0, vy:30, t:0.35, c:'#000' });
 }
-const DEVOUR_R = 52, DEVOUR_RANGE = 500, DEVOUR_SPEED = 420, DEVOUR_CHASE = 0.85;
+const DEVOUR_R = 52, DEVOUR_RANGE = 700, DEVOUR_SPEED = 300, DEVOUR_CHASE = 0.65;
 const devourTime = e => Math.min(3, Math.max(0.08, e.hp / 1000));   // 남은 체력 1000당 1초 (0.08~3초)
    // 입 크기, 속력, 추격 속력(플레이어 대비)
 function updateParasite(dt) {
@@ -4047,8 +4049,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.11.1';
+const VERSION = '2.12.0';
 const CHANGELOG = [
+  { v:'2.12.0', date:'2026-11-30', items:[
+    '붉은 고원 후반(6분 이후) 적·보스 체력 대폭 증가',
+    '숨겨진 요소 조정',
+  ] },
   { v:'2.11.1', date:'2026-11-30', items:[
     '붉은 고원 일반 적 체력 50% 증가',
   ] },
@@ -4404,7 +4410,7 @@ const BOSS_DEX2 = [
 let bestMap = 1;
 const bestList = () => [...(bestMap === 2 ? ENEMY_DEX2 : ENEMY_DEX).map(e => ({ ...e, icon:ENEMY_TYPES[e.k].icon })), ...(bestMap === 2 ? BOSS_DEX2 : BOSS_DEX).map((b, i) => ({ ...b, boss:i + 1, from:'보스 ' + (i + 1) }))];
 function dexHp(e, t) {   // spawnEnemy 의 체력 증가식과 같은 공식 (스킬 레벨 보정 제외)
-  const late = Math.max(0, t - 240), sc = (e.big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + Math.max(0, t - 420) / 300);
+  const late = Math.max(0, t - 240), sc = (e.big ? 1 + late / 150 + (late / 600) ** 2 : 1 + late / 300 + (late / 600) ** 2) * (1 + Math.max(0, t - 420) / 300) * lateBoost(t, bestMap) ** (e.big ? 0.6 : 1);   // 거구는 원래 증가폭이 커서 완만하게
   return ENEMY_TYPES[e.k].hp * sc;
 }
 function openBest() { if (['play', 'pause', 'levelup'].includes(state)) bestMap = MAPID; bestFrom = state === 'play' ? 'pause' : state; state = 'bestiary'; bsScroll = 0; bestSel = null; }
