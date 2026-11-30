@@ -426,6 +426,8 @@ Object.assign(ENEMY_TYPES, {
   cryomancer: { icon:'cryomancer', hp:50,   speed:55,  dmg:8,  r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'ice' },
   stormcaller:{ icon:'stormcaller',hp:50,   speed:55,  dmg:14, r:15, size:38,  gem:3,  like:'spitter',  ranged:true, cast:'bolt' },
   phantom:    { icon:'phantom',    hp:65,   speed:80,  dmg:14, r:16, size:42,  gem:3,  like:'wolf',   ghost:true },
+  demonling:  { icon:'demonling',  hp:24,   speed:95,  dmg:9,  r:11, size:28,  gem:1,  like:'dog' },
+  demonchief: { icon:'demonchief', hp:260,  speed:55,  dmg:14, r:18, size:50,  gem:8,  like:'knight',   ranged:true, cast:'fire', chief:true },
   healimp:    { icon:'healimp',    hp:43,   speed:70,  dmg:5,  r:12, size:30,  gem:3,  like:'knight',   support:'heal' },
   buffimp:    { icon:'buffimp',    hp:43,   speed:70,  dmg:5,  r:12, size:30,  gem:3,  like:'knight',   support:'rage' },
 });
@@ -456,7 +458,7 @@ let P, items, enemies, gems, projs, pools, orbs = [], drones = [], ebullets, flo
 let cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN, itemT, banner = 0, bannerTxt = '', lvChoices = [], cardRects = [];
 
 function start() {
-  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, mergeT:0, huntT:0, huntCd:0, slowT:0, ebeams:[], rings:[], lava:[], pending:0,
+  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, mergeT:0, huntT:0, huntCd:0, slowT:0, packT:0, ebeams:[], rings:[], lava:[], pending:0,
         w:Object.fromEntries(WEAPON_KEYS.map(k => [k, 0])),
         cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1, holysword:1, parasite:0}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
         auraT:0, spikeT:0, freeze:0, freezeCd:12, revived:false };
@@ -531,7 +533,7 @@ function spawnEnemy(type, at) {
   enemies.push({ type, x:p.x, y:p.y,
     hp:t.hp*scale, maxHp:t.hp*scale, speed:t.speed*(1+Math.min(Math.max(0, time - 120)/350, 0.8)) * rand(.9,1.1),
     dmg:t.dmg * (1 + Math.max(0, time - 180) / 130) * (1 + 0.01 * pw), r:t.r, size:t.size, icon:t.icon, gem:t.gem,
-    flash:0, hitCd:0, gHit:0, kx:0, ky:0, kbMul:1, ranged:t.ranged, fireT:rand(3,6), cast:t.cast, support:t.support, supT:rand(1,3), ghost:t.ghost, phase:rand(0, 2), charger:t.charger, chargeCd:rand(2,5), windT:0, dashT:0, dx:0, dy:0, rage:0 });
+    flash:0, hitCd:0, gHit:0, kx:0, ky:0, kbMul:1, ranged:t.ranged, fireT:rand(3,6), cast:t.cast, support:t.support, supT:rand(1,3), ghost:t.ghost, phase:rand(0, 2), chief:t.chief, charger:t.charger, chargeCd:rand(2,5), windT:0, dashT:0, dx:0, dy:0, rage:0 });
   if (!big && Math.random() < Math.min(0.3, Math.max(0, time - 180) / 1500)) {   // 3분~: 엘리트 (체력 3배)
     const en = enemies[enemies.length - 1];
     en.elite = true; en.hp *= 2; en.maxHp *= 2; en.dmg *= 1.3; en.size *= 1.15; en.r *= 1.1; en.gem *= 2;
@@ -661,9 +663,11 @@ function supportAI(e, dt) {                          // 임프: 주변 적 치�
   for (const o of enemies) if (near(o) && o.hp < o.maxHp) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp*0.15); if (n++ < 6) floaters.push({ x:o.x, y:o.y - o.r, txt:'+', t:0.6 }); }
   if (n) particles.push({ x:e.x, y:e.y, ring:SUPPORT_R, t:0.4, tmax:0.4, c:'#4ade80' });
 }
-function castAt(e, d) {                              // 원거리 공격 (독탄 / 불덩이 / 얼음 / 번개)
-  const ux = (P.x - e.x)/d, uy = (P.y - e.y)/d, shot = (v, o) => ebullets.push({ x:e.x, y:e.y, vx:ux*v, vy:uy*v, life:4, dmg:e.dmg, ...o });
-  if (e.cast === 'bolt') { e.fireT = 6; P.ebeams.push({ src:e, a:Math.atan2(uy, ux), x:e.x, y:e.y, t:0.9, fired:0, dmg:e.dmg }); }
+function castAt(e, d, foe) {                         // 원거리 공격 (독탄 / 불덩이 / 얼음 / 번개). foe: 환각 상태에서 노리는 적
+  const tg = foe || P, ux = (tg.x - e.x)/d, uy = (tg.y - e.y)/d;
+  const friend = foe ? e : null, dmg = foe ? e.maxHp * 0.6 * (e.halPow || 1) : e.dmg;
+  const shot = (v, o) => ebullets.push({ x:e.x, y:e.y, vx:ux*v, vy:uy*v, life:4, dmg, friend, ...o });
+  if (e.cast === 'bolt') { e.fireT = 6; P.ebeams.push({ src:e, a:Math.atan2(uy, ux), x:e.x, y:e.y, t:0.9, fired:0, dmg, friend:!!foe }); }
   else if (e.cast === 'fire') { e.fireT = 5; shot(220, { r:10, kind:'fire' }); }
   else if (e.cast === 'ice') { e.fireT = 5.5; shot(260, { r:8, kind:'ice' }); }
   else { e.fireT = 5.5; shot(230, { r:8, green:true }); }
@@ -708,13 +712,19 @@ function updateEnemyBolts(dt) {                      // 번개: 선으로 예고
   if (P.freeze > 0) return;
   for (const b of P.ebeams) {
     if (b.fired > 0) { b.fired -= dt; if (b.fired <= 0) b.done = true; continue; }
-    if (b.src.hp <= 0 || b.src.hal > 0) { b.done = true; continue; }
+    if (b.src.hp <= 0 || (b.src.hal > 0) !== !!b.friend) { b.done = true; continue; }
     if (b.src.stun > 0 || b.src.ice > 0) continue;
     b.x = b.src.x; b.y = b.src.y; b.t -= dt;
     if (b.t > 0) continue;
     b.fired = 0.2;
     const cx = Math.cos(b.a), cy = Math.sin(b.a), q = Math.max(0, Math.min(BEAM_LEN, (P.x - b.x)*cx + (P.y - b.y)*cy));
-    if (Math.hypot(P.x - b.x - cx*q, P.y - b.y - cy*q) < P.r + 10) hurtPlayer(b.dmg);
+    if (b.friend) {
+      for (const o of enemies) {
+        if (o === b.src || o.hp <= 0) continue;
+        const l = Math.max(0, Math.min(BEAM_LEN, (o.x - b.x)*cx + (o.y - b.y)*cy));
+        if (Math.hypot(o.x - b.x - cx*l, o.y - b.y - cy*l) < o.r + 10) { o.hp -= b.dmg; o.flash = 0.1; }
+      }
+    } else if (Math.hypot(P.x - b.x - cx*q, P.y - b.y - cy*q) < P.r + 10) hurtPlayer(b.dmg);
     b.pts = [[b.x, b.y]];
     for (let l = 40; l <= BEAM_LEN; l += 40) { const j = rand(-14, 14); b.pts.push([b.x + cx*l - cy*j, b.y + cy*l + cx*j]); }
   }
@@ -729,6 +739,26 @@ function mergeGems() {                               // 가까이 놓인 보석�
     if (base) { base.v += g.v; g.dead = true; } else cell.set(key, g);
   }
   gems = gems.filter(g => !g.dead);
+}
+const PACK_FROM = 90, PACK_EVERY = 45, PACK_MAX = 3, REVIVE_EVERY = 8, REVIVE_N = 4, PACK_LEASH = 240;
+function spawnPack() {                               // 악마 무리: 졸개 떼 + 추장 1~2
+  if (new Set(enemies.filter(e => e.pack).map(e => e.pack)).size >= PACK_MAX) return;
+  const at = ringPos(60), pack = { size:time > 300 ? 14 : 10, chiefs:[] };
+  const put = (type, spread) => { spawnEnemy(type, { x:at.x + rand(-spread, spread), y:at.y + rand(-spread, spread) }); const e = enemies[enemies.length - 1]; e.pack = pack; return e; };
+  for (let i = 0; i < (time > 300 ? 2 : 1); i++) { const c = put('demonchief', 40); c.keep = 200; c.reviveT = REVIVE_EVERY + i*REVIVE_EVERY/2; pack.chiefs.push(c); }
+  for (let i = 0; i < pack.size; i++) put('demonling', 90);
+}
+function chiefRevive(e, dt) {                        // 추장: 일정 시간마다 쓰러진 졸개를 되살림
+  e.reviveT -= dt;
+  if (e.reviveT > 0) return;
+  e.reviveT = REVIVE_EVERY;
+  const n = Math.min(REVIVE_N, e.pack.size - enemies.reduce((c, o) => c + (o.pack === e.pack && o.type === 'demonling' && o.hp > 0 ? 1 : 0), 0));
+  for (let i = 0; i < n; i++) {
+    spawnEnemy('demonling', { x:e.x + rand(-80, 80), y:e.y + rand(-80, 80) });
+    const o = enemies[enemies.length - 1]; o.pack = e.pack; o.raised = true;   // 되살아난 졸개는 보석·골드를 주지 않음
+    particles.push({ x:o.x, y:o.y, ring:30, t:0.4, tmax:0.4, c:'#f97316' });
+  }
+  if (n > 0) particles.push({ x:e.x, y:e.y, ring:110, t:0.5, tmax:0.5, c:'#c026d3' });
 }
 function director(dt) {
   spawnT -= dt;
@@ -753,7 +783,7 @@ function director(dt) {
         if (chance(60, 0.05, 0.10)) special = 'pyromancer';
         if (chance(120, 0.04, 0.09)) special = 'cryomancer';
         if (chance(190, 0.04, 0.09)) special = 'stormcaller';
-        if (special && count(e => e.ranged) >= SPITTER_MAX) special = null;   // 원소술사는 합쳐서 최대 8
+        if (special && count(e => e.ranged && !e.chief) >= SPITTER_MAX) special = null;   // 원소술사는 합쳐서 최대 8
         if (chance(150, 0.05, 0.09) && count(e => e.ghost) < GHOST_MAX) special = 'phantom';
         if (chance(100, 0.02, 0.05) && count(e => e.support === 'heal') < IMP_MAX) special = 'healimp';
         if (chance(160, 0.02, 0.05) && count(e => e.support === 'rage') < IMP_MAX) special = 'buffimp';
@@ -762,6 +792,7 @@ function director(dt) {
       spawnEnemy(type);
     }
   }
+  if (MAPID === 2 && time > PACK_FROM) { P.packT -= dt; if (P.packT <= 0) { P.packT = PACK_EVERY; spawnPack(); } }
   bruteT -= dt;
   if (bruteT <= 0) { bruteT = Math.max(8, 40 - time / 12); spawnEnemy(foeOf('brute')); }
   itemT -= dt;                                   // 30~60초마다 랜덤 몹이 고기/자석을 들고 나타남
@@ -796,6 +827,7 @@ function victory() {                      // 죽음의 군주 처치 → 클리�
 }
 function killEnemy(e) {
   kills++;
+  if (e.raised) { for (let i = 0; i < 4; i++) particles.push({ x:e.x, y:e.y, vx:rand(-90,90), vy:rand(-90,90), t:0.3, c:'#7e22ce' }); return; }
   goldDrop(e);
   if (e.boss) {
     for (let i = 0; i < 10; i++) gems.push({ x:e.x + rand(-60,60), y:e.y + rand(-60,60), v:5 });
@@ -1362,7 +1394,7 @@ function updateStatus(dt) {
     }
     if (e.hal > 0) {
       e.hal -= dt; e.foeT = (e.foeT || 0) - dt;
-      if (!e.foe || e.foe.hp <= 0 || e.foeT <= 0) { e.foeT = 0.4; e.foe = nearest(e, enemies.filter(o => o !== e && o.hp > 0 && (e.mind ? !(o.hal > 0) : o.hal > 0)), 420); }
+      if (!e.foe || e.foe.hp <= 0 || e.foeT <= 0) { e.foeT = 0.4; e.foe = nearest(e, enemies.filter(o => o !== e && o.hp > 0 && (e.ranged || (e.mind ? !(o.hal > 0) : o.hal > 0))), e.ranged ? 520 : 420); }   // 원거리 적은 아무 적이나 노림
       e.halHit = (e.halHit || 0) - dt;
       const o = e.foe;
       if (o && e.halHit <= 0 && !(e.stun > 0) && !(e.ice > 0) && dist2(e, o) < (e.r + o.r + 8)**2) {
@@ -2037,10 +2069,16 @@ function update(dt) {
     if (!frozen && !held) {
       const dashing = e.boss ? bossAI(e, dt) : e.charger ? chargeAI(e, dt, d, hal, chill) : false;
       if (e.support && !hal) supportAI(e, dt * chill);
+      if (e.chief && e.pack && !hal) chiefRevive(e, dt * chill);
       if (!dashing) {
         const slow = (lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1) * chill;
         let tx = P.x, ty = P.y, stop = (e.ranged || e.support) && d < (e.keep || (e.keep = rand(180, 340)));
-        if (hal) { const o = e.foe; if (o) { tx = o.x; ty = o.y; stop = dist2(e, o) < (e.r + o.r)**2; } else stop = true; }
+        if (hal) { const o = e.foe; if (o) { tx = o.x; ty = o.y; stop = dist2(e, o) < (e.ranged ? (e.keep || (e.keep = rand(180, 340))) ** 2 : (e.r + o.r)**2); } else stop = true; }
+        else if (e.pack && !e.chief && (() => {                 // 졸개는 추장 곁에 모여 다님
+          const c = e.pack.chiefs.find(c => c.hp > 0);
+          if (!c || dist2(e, c) < PACK_LEASH**2) return false;
+          tx = c.x; ty = c.y; return true;
+        })()) {}
         else if (!e.boss && M2.golems.length) {                 // 흙골렘이 적을 유인
           let bg = null, bd = Math.min(d * d * 1.4, 320*320);
           for (const g of M2.golems) { const gd = dist2(e, g); if (gd < bd) { bd = gd; bg = g; } }
@@ -2051,6 +2089,11 @@ function update(dt) {
       }
       if (e.ranged && !hal) { e.fireT -= dt * (lvl('shield') && d < shieldR() + e.r ? 1 - shieldSlow() : 1) * (1 - clockSlow()) * chill;   // 방어막 안에서는 발사도 느려짐
         if (e.fireT <= 0 && d < 520) castAt(e, d); }
+      else if (e.ranged && hal && e.foe && e.foe.hp > 0) {       // 환각: 다른 적을 향해 평소 간격으로 발사
+        e.fireT -= dt * chill;
+        const fd = Math.hypot(e.foe.x - e.x, e.foe.y - e.y) || 1;
+        if (e.fireT <= 0 && fd < 520) castAt(e, fd, e.foe);
+      }
     }
     e.x += e.kx * dt; e.y += e.ky * dt;
     e.kx *= Math.pow(0.02, dt); e.ky *= Math.pow(0.02, dt);
@@ -2101,6 +2144,11 @@ function update(dt) {
       b.vx = Math.cos(cur + turn)*v; b.vy = Math.sin(cur + turn)*v;
     }
     b.x += b.vx*dt*bs; b.y += b.vy*dt*bs; b.life -= dt;
+    if (b.friend) {                                                              // 환각 적의 탄: 다른 적을 맞힘
+      const o = enemies.find(o => o !== b.friend && o.hp > 0 && dist2(b, o) < (b.r + o.r)**2);
+      if (o) { b.life = 0; o.hp -= b.dmg; o.flash = 0.1; if (b.kind === 'ice') o.slowT = 2; particles.push({ x:o.x, y:o.y, vx:rand(-80,80), vy:rand(-80,80), t:0.25, c:'#f0abfc' }); }
+      continue;
+    }
     if (dist2(b, P) < (b.r + P.r)**2) { b.life = 0; if (b.kind === 'ice' && P.inv <= 0) P.slowT = 2; hurtPlayer(b.dmg || 10); }
   }
   ebullets = ebullets.filter(b => b.life > 0);
@@ -3144,18 +3192,42 @@ Object.assign(ICONS, {
     sh('#5d5258', () => circ(0, -.25, .55)); sh('#fb923c', () => circ(-.2, -.3, .13), .05); sh('#fb923c', () => circ(.22, -.3, .13), .05);
     ln(-.1, -.78, .02, -.52, '#f97316', .07); ln(.02, -.52, -.08, -.4, '#f97316', .07); ln(-.12, .45, .08, .7, '#f97316', .08);
   },
-  lizard() {
-    sh('#c2410c', () => poly([[-.4,.2],[-1.05,.75],[-.25,.55]]));
-    ln(-.35, .45, -.55, .9, '#9a3412', .15); ln(.35, .45, .55, .9, '#9a3412', .15);
-    sh('#ea580c', () => ell(0, .35, .55, .35)); sh('#f97316', () => ell(.35, -.2, .5, .38, -.2));
-    for (const x of [-.4,-.1,.2]) sh('#fde047', () => poly([[x,.05],[x + .1,-.35],[x + .22,.02]]), .05);
-    sh('#111', () => circ(.52, -.3, .08), .04);
+  lizard() {                                        // 불씨 도마뱀 (오른쪽을 봄)
+    const leg = (x, y, kx, ky, fx, fy) => {
+      ln(x, y, kx, ky, OUT, .22); ln(kx, ky, fx, fy, OUT, .19); ln(x, y, kx, ky, '#c2410c', .13); ln(kx, ky, fx, fy, '#c2410c', .1);
+      for (const t of [-.1, .02, .14]) ln(fx, fy, fx + t, fy + .1, '#7c2d12', .045);
+    };
+    sh('#ea580c', () => { ctx.moveTo(-.3, .12); ctx.quadraticCurveTo(-.9, .05, -1.02, -.35); ctx.quadraticCurveTo(-1.05, -.6, -.85, -.62); ctx.quadraticCurveTo(-.95, -.4, -.8, -.25); ctx.quadraticCurveTo(-.65, .45, -.2, .46); ctx.closePath(); }, .07);
+    leg(-.3, .35, -.58, .52, -.52, .82); leg(.2, .38, .08, .62, .2, .84);
+    sh('#ea580c', () => ell(-.04, .24, .52, .3, -.1), .07);
+    sh('#fdba74', () => ell(0, .38, .4, .13, -.1), .03);
+    for (const [x, y, h] of [[-.45,.04,.26],[-.2,-.04,.34],[.06,-.07,.36],[.3,-.1,.28]]) { sh('#fde047', () => poly([[x - .1, y + .06],[x - .06, y - h],[x + .12, y + .02]]), .045); sh('#f97316', () => poly([[x - .05, y + .05],[x - .03, y - h*.5],[x + .07, y + .03]]), .001); }
+    leg(-.12, .4, -.36, .66, -.26, .9); leg(.38, .36, .48, .62, .64, .84);
+    sh('#f97316', () => { ctx.moveTo(.26, .1); ctx.quadraticCurveTo(.3, -.48, .68, -.44); ctx.quadraticCurveTo(1.08, -.34, 1.06, -.1); ctx.quadraticCurveTo(1.0, .1, .62, .14); ctx.quadraticCurveTo(.42, .3, .26, .1); }, .07);
+    ln(.62, .0, 1.0, -.08, '#7c2d12', .05);
+    sh('#fff7ed', () => poly([[.76,-.02],[.81,.09],[.86,-.04]]), .025);
+    sh('#fde047', () => ell(.66, -.24, .13, .11), .045); sh('#111', () => ell(.68, -.24, .035, .09), .001);
+    sh('#111', () => circ(.97, -.2, .025), .001);
+    for (const [x, y] of [[-.3,.18],[-.06,.14],[.2,.2],[-.5,.26]]) sh('#9a3412', () => circ(x, y, .055), .001);
   },
-  scorpion() {
-    for (const d of [-1, 1]) for (const x of [-.35, 0, .35]) ln(x, .35, x + .1*d, .35 + d*.5, '#7c2d12', .12);
-    ln(-.45, .3, -.9, -.2, '#b45309', .2); ln(-.9, -.2, -.45, -.75, '#b45309', .18); sh('#111', () => poly([[-.5,-.9],[-.15,-.68],[-.45,-.6]]), .05);
-    sh('#d97706', () => ell(0, .3, .55, .32)); sh('#b45309', () => circ(.65, -.15, .22)); sh('#b45309', () => circ(.75, .65, .22));
-    sh('#111', () => circ(.28, .2, .07), .03); sh('#111', () => circ(.42, .34, .07), .03);
+  scorpion() {                                      // 바위 전갈 (오른쪽을 봄, 꼬리를 치켜듦)
+    const leg = (x, d, col) => { ln(x, .42, x + d*.14, .3 + .22, col, .09); ln(x + d*.14, .52, x + d*.28, .9, col, .075); };
+    for (const [x, d] of [[-.38,-1],[-.16,-.5],[.08,.4],[.3,.9]]) leg(x + .08, d, '#5b2409');
+    const claw = (x, y, k, col) => {
+      ln(.36, .34, x - .16, y + .1, OUT, .2*k); ln(.36, .34, x - .16, y + .1, col, .12*k);
+      sh(col, () => ell(x, y, .24*k, .18*k, -.35), .06);
+      sh(col, () => { ctx.moveTo(x + .1*k, y - .14*k); ctx.quadraticCurveTo(x + .42*k, y - .32*k, x + .46*k, y - .02*k); ctx.quadraticCurveTo(x + .3*k, y - .12*k, x + .16*k, y - .02*k); ctx.closePath(); }, .045);
+      sh(col, () => { ctx.moveTo(x + .16*k, y + .04*k); ctx.quadraticCurveTo(x + .34*k, y + .04*k, x + .44*k, y + .06*k); ctx.quadraticCurveTo(x + .32*k, y + .22*k, x + .1*k, y + .14*k); ctx.closePath(); }, .045);
+    };
+    claw(.62, -.12, .85, '#92400e');
+    [[-.46,.28,.2],[-.7,.12,.18],[-.84,-.14,.165],[-.82,-.42,.15],[-.66,-.64,.14],[-.44,-.74,.125]].forEach(([x, y, r], i) => sh(i % 2 ? '#b45309' : '#d97706', () => circ(x, y, r), .055));
+    sh('#7c2d12', () => circ(-.25, -.72, .15), .055);
+    sh('#111', () => { ctx.moveTo(-.18, -.84); ctx.quadraticCurveTo(.16, -.8, .06, -.46); ctx.quadraticCurveTo(-.02, -.66, -.2, -.62); ctx.closePath(); }, .045);
+    for (const [x, rx, ry] of [[-.3,.22,.22],[-.04,.25,.27],[.24,.26,.25]]) { sh('#d97706', () => ell(x, .36, rx, ry), .055); ln(x - .08, .22, x + .08, .2, '#fbbf24', .06); }
+    for (const [x, d] of [[-.38,-1],[-.16,-.5],[.08,.4],[.3,.9]]) leg(x - .04, d, '#92400e');
+    sh('#b45309', () => ell(.48, .34, .18, .18), .055);
+    sh('#111', () => circ(.52, .26, .055), .001); sh('#ef4444', () => circ(.535, .245, .018), .001); sh('#111', () => circ(.62, .33, .045), .001);
+    claw(.7, .46, 1, '#d97706');
   },
   redorc() {
     sh('#4b5563', () => ell(0, .55, .55, .45)); ln(-.6, .35, -.8, .8, '#b3532f', .2);
@@ -3239,6 +3311,23 @@ Object.assign(ICONS, {
     ctx.shadowBlur = 0;
     sh('#0f172a', () => ell(-.22, -.34, .13, .2), .03); sh('#0f172a', () => ell(.24, -.34, .13, .2), .03); sh('#0f172a', () => ell(0, .12, .14, .22), .03);
     sh('#dbeafe', () => ell(-.72, .12, .2, .12, -.5), .07); sh('#dbeafe', () => ell(.72, .12, .2, .12, .5), .07);
+  },
+  demonling() {
+    for (const d of [-1, 1]) sh('#4c1d95', () => poly([[.3*d,.2],[1.05*d,-.2],[.85*d,.18],[1*d,.45],[.68*d,.4],[.7*d,.66],[.3*d,.48]]), .07);
+    ln(.2, .75, .7, .95, '#7e22ce', .1); sh('#7e22ce', () => poly([[.66,.84],[.92,.98],[.64,1.05]]), .05);
+    sh('#9333ea', () => ell(0, .52, .34, .34)); ln(-.18, .82, -.24, 1, '#6b21a8', .13); ln(.18, .82, .24, 1, '#6b21a8', .13);
+    sh('#fde68a', () => poly([[-.38,-.52],[-.66,-1.05],[-.14,-.7]]), .07); sh('#fde68a', () => poly([[.38,-.52],[.66,-1.05],[.14,-.7]]), .07);
+    sh('#a855f7', () => circ(0, -.22, .52));
+    sh('#fef08a', () => poly([[-.34,-.38],[-.07,-.24],[-.3,-.14]]), .04); sh('#fef08a', () => poly([[.34,-.38],[.07,-.24],[.3,-.14]]), .04);
+    sh('#2e1065', () => poly([[-.26,.02],[.26,.02],[.14,.2],[-.14,.2]]), .05);
+    sh('#fff', () => poly([[-.18,.02],[-.12,.13],[-.06,.02]]), .001); sh('#fff', () => poly([[.06,.02],[.12,.13],[.18,.02]]), .001);
+  },
+  demonchief() {
+    for (const [a, c] of [[-1.1,'#dc2626'],[-.55,'#f59e0b'],[0,'#f8fafc'],[.55,'#f59e0b'],[1.1,'#dc2626']]) { ctx.save(); ctx.translate(0, -.35); ctx.rotate(a*.8); sh(c, () => ell(0, -.55, .12, .3), .05); ctx.restore(); }
+    ctx.save(); ctx.translate(0, .1); ctx.scale(.88, .88); ICONS.demonling(); ctx.restore();
+    ln(-.5, -.3, .5, -.3, '#78350f', .13); sh('#e7e5e4', () => circ(0, -.32, .1), .04);
+    ln(.84, -.4, .84, 1, '#6b4226', .13); ctx.shadowColor = '#f97316'; ctx.shadowBlur = 14; sh('#f97316', () => circ(.84, -.56, .22), .05); ctx.shadowBlur = 0; sh('#fde047', () => circ(.84, -.56, .1), .001);
+    for (const x of [-.22, 0, .22]) sh('#e7e5e4', () => circ(x, .38 + Math.abs(x)*.2, .07), .03);
   },
   healimp() { impIcon('#4d9f5b', () => { ln(0, .38, 0, .76, '#f0fdf4', .13); ln(-.19, .57, .19, .57, '#f0fdf4', .13); }); },
   buffimp() { impIcon('#c2362f', () => { sh('#fde047', () => poly([[0,.3],[.24,.58],[.08,.58],[.08,.82],[-.08,.82],[-.08,.58],[-.24,.58]]), .04); }); },
@@ -3364,7 +3453,7 @@ function drawWorld() {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (b.fired > 0) {
       ctx.beginPath(); b.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
-      ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.strokeStyle = b.friend ? '#f0abfc' : '#a78bfa'; ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 3.5; ctx.stroke();
     } else {
       ctx.strokeStyle = 'rgba(253,224,71,' + (0.35 + 0.35*Math.abs(Math.sin(time*18))) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(b.a)*BEAM_LEN, b.y + Math.sin(b.a)*BEAM_LEN); ctx.stroke(); ctx.setLineDash([]);
@@ -3373,6 +3462,7 @@ function drawWorld() {
   if (P.slowT > 0) { ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, 22, 0, 7); ctx.stroke(); }
   // 적 탄환
   for (const b of ebullets) {
+    if (b.friend) { ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 5, 0, 7); ctx.stroke(); }   // 환각 적의 탄
     if (b.kind) { drawElemShot(b); continue; }
     ctx.fillStyle = b.green ? '#b04dff' : '#f33'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.stroke();
@@ -3930,8 +4020,13 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 const CHANGELOG = [
+  { v:'2.10.0', date:'2026-11-30', items:[
+    '환각에 걸린 원거리 적은 다른 적에게 원거리 공격',
+    '불씨 도마뱀·바위 전갈 그림 개선',
+    '붉은 고원 새 적: 꼬마 악마 무리와 악마 추장(불덩이, 졸개 부활)',
+  ] },
   { v:'2.9.0', date:'2026-11-30', items:[
     '붉은 고원 적·보스 체력 20% 증가',
     '붉은 고원 보스 전용 공격: 도약, 되돌아오는 도끼, 함성, 마법 구슬, 충격파 고리, 화염 숨결, 용암 웅덩이, 십자 번개',
@@ -4237,6 +4332,8 @@ const ENEMY_DEX2 = [
   { k:'ogre',       name:'오거',        from:'시작부터 (주기적 출현)', desc:'붉은 경로를 예고한 뒤 돌진합니다. 돌진 중 피해 1.4배.' },
   { k:'pyromancer', name:'화염술사',    from:'1분~',        desc:'멀리서 불덩이를 쏩니다.' },
   { k:'redorc',     name:'붉은 오크',   from:'1분 30초~',   desc:'단단한 전사.' },
+  { k:'demonling',  name:'꼬마 악마',   from:'1분 30초~ (45초마다 무리)', desc:'추장 곁에서 떼를 지어 다닙니다. 되살아난 악마는 보석을 주지 않습니다.' },
+  { k:'demonchief', name:'악마 추장',   from:'1분 30초~ (5분~ 2명)', desc:'불덩이를 쏘고 8초마다 쓰러진 꼬마 악마를 4마리까지 되살립니다. 먼저 잡으세요.' },
   { k:'healimp',    name:'치유 임프',   from:'1분 40초~',   desc:'3초마다 주변 적의 체력을 15% 회복시킵니다. 먼저 잡으세요.' },
   { k:'cryomancer', name:'빙결술사',    from:'2분~',        desc:'얼음 조각을 쏩니다. 맞으면 2초 동안 40% 느려집니다.' },
   { k:'hellhound',  name:'화염 사냥개', from:'2분 30초~',   desc:'매우 빠르고 공격이 아픕니다.' },
