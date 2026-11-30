@@ -147,7 +147,56 @@ function nearest(from, list, maxD = Infinity) {
 // ---------- 저장 데이터 (골드/상점) ----------
 const SAVE_KEY = 'tangtang_save_v1';
 let SAVE = { gold:0, up:{}, aff:{}, chars:{ ninja:true }, char:'ninja' };
-// 계정은 이 브라우저(localStorage)에만 저장됩니다. 서버가 없어서 다른 기기와는 공유되지 않습니다.
+// 계정: CLOUD 설정이 비어 있으면 이 브라우저(localStorage)에만, 채우면 Supabase 에 저장해 어느 기기에서나 로그인 (supabase.sql 참고)
+const CLOUD = { url:'', key:'' };   // Project URL, publishable(anon) key — 공개용 키만! secret/service_role 키는 절대 넣지 말 것
+const cloudOn = () => !!(CLOUD.url && CLOUD.key);
+const CLOUD_KEY = 'tangtang_cloud_v1';
+let SES = null, saveSeq = 0, syncTimer = null, syncing = false, cloudMsg = '';   // SES: { name, token, rev, dirty, save }
+function writeSes() { try { if (SES) localStorage.setItem(CLOUD_KEY, JSON.stringify(SES)); else localStorage.removeItem(CLOUD_KEY); } catch (e) {} }
+async function rpc(fn, args, keepalive) {
+  const headers = { apikey:CLOUD.key, 'Content-Type':'application/json' };
+  if (CLOUD.key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + CLOUD.key;
+  const res = await fetch(CLOUD.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method:'POST', headers, body:JSON.stringify(args), keepalive:!!keepalive });
+  if (!res.ok) throw new Error('http ' + res.status);
+  return res.json();
+}
+const CLOUD_ERR = { nouser:'존재하지 않는 아이디입니다', badpw:'비밀번호가 틀렸습니다', locked:'여러 번 틀려 잠겼습니다. 5분 뒤에 다시 시도하세요', taken:'이미 사용 중인 아이디입니다', name:'아이디는 영문·숫자·_ 2~16자로 입력하세요', pw:'비밀번호는 4~64자여야 합니다', session:'로그인이 만료되었습니다. 다시 로그인하세요' };
+const cloudErr = r => CLOUD_ERR[r.error] || '서버 오류가 발생했습니다';
+const NET_ERR = '서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요';
+function startSession(r) {
+  SES = { name:r.name, token:r.token, rev:r.rev, dirty:false, save:normSave(r.save) };
+  ACCOUNT = r.name.toLowerCase(); SAVE = SES.save; cloudMsg = ''; writeSes();
+}
+function dropSession(msg) { SES = null; writeSes(); cloudMsg = msg || ''; loadSave(); }
+function takeServer(r) { SES.rev = r.rev; SES.dirty = false; SES.save = SAVE = normSave(r.save); writeSes(); }
+function scheduleSync(ms = 4000) { if (!syncTimer) syncTimer = setTimeout(() => { syncTimer = null; flushSave(); }, ms); }
+async function flushSave(keepalive) {                  // 바뀐 저장 데이터를 서버로 (자주 부르지 않게 모아서)
+  const ses = SES;
+  if (!ses || !ses.dirty) return true;
+  if (syncing) { scheduleSync(); return false; }
+  syncing = true;
+  const seq = saveSeq;
+  try {
+    const r = await rpc('tg_save', { p_token:ses.token, p_save:ses.save, p_rev:ses.rev }, keepalive);
+    if (SES !== ses) return true;
+    if (r.ok) { ses.rev = r.rev; if (seq === saveSeq) ses.dirty = false; else scheduleSync(); cloudMsg = ''; writeSes(); return true; }
+    if (r.error === 'conflict') { takeServer(r); cloudMsg = '다른 기기의 저장 기록을 불러왔습니다'; return true; }
+    if (r.error === 'session') { dropSession(CLOUD_ERR.session); return false; }
+    cloudMsg = cloudErr(r); return false;
+  } catch (e) { cloudMsg = '서버에 저장하지 못했습니다 (자동으로 다시 시도)'; scheduleSync(15000); return false; }
+  finally { syncing = false; }
+}
+async function pullSave() {                            // 다른 기기에서 진행한 기록 받아오기
+  const ses = SES;
+  if (!ses) return;
+  if (ses.dirty) return flushSave();
+  const seq = saveSeq;
+  try {
+    const r = await rpc('tg_load', { p_token:ses.token });
+    if (SES !== ses || seq !== saveSeq) return;
+    if (r.ok) { takeServer(r); cloudMsg = ''; } else if (r.error === 'session') dropSession(CLOUD_ERR.session);
+  } catch (e) { cloudMsg = '서버에 연결하지 못해 이 기기의 기록을 표시합니다'; }
+}
 const ACC_KEY = 'tangtang_accounts_v1', SESSION_KEY = 'tangtang_session_v1';
 let ACCOUNT = null;   // 로그인한 계정 키 (소문자 아이디), 비로그인이면 null (게스트 저장 사용)
 function readAccounts() { try { return JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { return {}; } }
@@ -160,14 +209,20 @@ function normSave(j) {
 function loadSave() {
   let g = null; try { g = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   SAVE = normSave(g); ACCOUNT = null;
+  if (cloudOn()) {
+    try { const c = JSON.parse(localStorage.getItem(CLOUD_KEY)); if (c && c.token) { SES = c; SES.save = SAVE = normSave(c.save); ACCOUNT = c.name.toLowerCase(); } } catch (e) {}
+    return;
+  }
   try { const k = localStorage.getItem(SESSION_KEY), a = readAccounts(); if (k && a[k]) { ACCOUNT = k; SAVE = normSave(a[k].save); } } catch (e) {}
 }
 function persist() {
   try {
+    if (SES) { SES.save = SAVE; SES.dirty = true; saveSeq++; writeSes(); scheduleSync(); return; }
     if (ACCOUNT) { const a = readAccounts(); if (a[ACCOUNT]) { a[ACCOUNT].save = SAVE; writeAccounts(a); return; } }
     localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE));
   } catch (e) {}
 }
+const accountName = () => SES ? SES.name : (readAccounts()[ACCOUNT] || {}).name;
 const NAME_RE = /^[A-Za-z0-9_]{2,16}$/;
 function fallbackHash(pw, salt) {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57; const str = salt + pw;
@@ -192,6 +247,15 @@ async function signUp(name, pw, pw2) {
   if (pw.length < 4) return '비밀번호는 4자 이상이어야 합니다';
   if (pw !== pw2) return '비밀번호 확인이 일치하지 않습니다';
   const acc = readAccounts(), key = name.toLowerCase();
+  if (cloudOn()) {
+    // 이 브라우저에 같은 아이디·비밀번호의 예전 계정이 있으면 그 기록을 옮김 (아니면 처음부터)
+    const old = acc[key], same = old && await hashPw(pw, old.salt, old.hash.startsWith('f:') ? 'f' : 'p') === old.hash;
+    try {
+      const r = await rpc('tg_signup', { p_name:name, p_pw:pw, p_save:normSave(same ? old.save : null) });
+      if (!r.ok) return cloudErr(r);
+      startSession(r); return null;
+    } catch (e) { return NET_ERR; }
+  }
   if (acc[key]) return '이미 사용 중인 아이디입니다';
   const salt = newSalt(), hash = await hashPw(pw, salt);
   acc[key] = { name, salt, hash, save:normSave(null) };   // 새 계정은 항상 처음부터 시작
@@ -200,6 +264,13 @@ async function signUp(name, pw, pw2) {
 }
 async function logIn(name, pw) {
   const acc = readAccounts(), key = name.toLowerCase(), a = acc[key];
+  if (cloudOn()) {
+    try {
+      const r = await rpc('tg_login', { p_name:name, p_pw:pw });
+      if (!r.ok) return r.error === 'nouser' && a ? '온라인 계정이 없습니다. 같은 아이디·비밀번호로 가입하면 기록이 옮겨집니다' : cloudErr(r);
+      startSession(r); return null;
+    } catch (e) { return NET_ERR; }
+  }
   if (!a) return '존재하지 않는 아이디입니다';
   const h = await hashPw(pw, a.salt, a.hash.startsWith('f:') ? 'f' : 'p');
   if (h !== a.hash) return '비밀번호가 틀렸습니다';
@@ -207,6 +278,13 @@ async function logIn(name, pw) {
   ACCOUNT = key; SAVE = normSave(a.save); return null;
 }
 async function deleteAccount(pw) {
+  if (SES) {
+    try {
+      const r = await rpc('tg_delete', { p_token:SES.token, p_pw:pw });
+      if (!r.ok) return cloudErr(r);
+      dropSession(); return null;
+    } catch (e) { return NET_ERR; }
+  }
   const acc = readAccounts(), a = acc[ACCOUNT];
   if (!a) return '로그인 상태가 아닙니다';
   const h = await hashPw(pw, a.salt, a.hash.startsWith('f:') ? 'f' : 'p');
@@ -215,8 +293,22 @@ async function deleteAccount(pw) {
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
   loadSave(); return null;
 }
-function logOut() { persist(); try { localStorage.removeItem(SESSION_KEY); } catch (e) {} loadSave(); }
+let logoutForce = false;
+async function logOut() {
+  if (SES) {
+    persist();
+    const ses = SES;
+    if (!await flushSave() && !logoutForce && SES === ses) { logoutForce = true; cloudMsg = '저장 실패: 한 번 더 누르면 저장하지 않고 로그아웃'; return; }
+    logoutForce = false;
+    if (SES) { rpc('tg_logout', { p_token:SES.token }).catch(() => {}); dropSession(); }
+    return;
+  }
+  persist(); try { localStorage.removeItem(SESSION_KEY); } catch (e) {} loadSave();
+}
 loadSave();
+if (SES) pullSave();
+addEventListener('pagehide', () => { flushSave(true); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(true); else if (state === 'title') pullSave(); });
 function applyMapNames(m) {
   const two = m === 2;
   UPGRADES.scroll.name = two ? '마도서' : '닌자 스크롤'; UPGRADES.scroll.icon = two ? 'tome' : 'scroll';
@@ -4098,7 +4190,7 @@ function drawAuth() {
   button(del ? '계정 삭제 [Enter]' : signup ? '가입하기 [Enter]' : '로그인 [Enter]', x, by + 70, cw, 44, authSubmit, del ? '#c0392b' : '#2f9e5b');
   if (!del) button(signup ? '이미 계정이 있어요 → 로그인' : '계정이 없어요 → 가입', x, by + 124, cw, 38, () => openAuth(signup ? 'login' : 'signup'), '#475569');
   button('돌아가기 [Esc]', x, by + 172, cw, 38, () => { state = 'title'; }, '#7a2e2e');
-  if (signup) text('아이디·비밀번호는 이 브라우저에만 저장됩니다 (서버 없음)', W/2, y + ch - 12, 12, '#9fb3c8');
+  if (signup) text(cloudOn() ? '온라인 계정: 어느 기기에서나 로그인할 수 있습니다' : '아이디·비밀번호는 이 브라우저에만 저장됩니다 (서버 없음)', W/2, y + ch - 12, 12, '#9fb3c8');
 }
 let mapMsg = '';
 function openMaps() { state = 'maps'; mapMsg = ''; }
@@ -4190,10 +4282,11 @@ function drawTitle() {
   button('스킬 도감 [C]', W/2 - 170, H/2 + 145, 160, 40, openCodex, '#7a4fd6');
   button('적 도감 [E]', W/2 + 10, H/2 + 145, 160, 40, openBest, '#b04a4a');
   if (ACCOUNT) {
-    text('계정: ' + (readAccounts()[ACCOUNT] || {}).name, W - 20, 36, 16, '#9fe29f', 'right');
+    text('계정: ' + accountName() + (SES ? ' (온라인)' : ''), W - 20, 36, 16, '#9fe29f', 'right');
     button('로그아웃', W - 130, 48, 110, 34, () => { logOut(); }, '#7a2e2e');
     button('계정 삭제', W - 130, 88, 110, 30, () => openAuth('delete'), '#5a1f1f');
   } else button('로그인 / 가입', W - 190, 20, 170, 40, () => openAuth('login'), '#2f6fdd');
+  if (cloudMsg) text(cloudMsg, W/2, H - 8, 13, '#ffb4a8');
   button('버전 기록', W - 190, H - 56, 170, 40, () => { state = 'changelog'; clScroll = 0; }, '#475569');
 }
 
