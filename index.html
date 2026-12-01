@@ -369,7 +369,7 @@ const UPGRADES = {
   sonic:    { name:'음파',     map:2, icon:'sonic', desc: l => l===0 ? '일정 간격으로 음파를 일으켜 피해를 주고 밀어낸다' : '피해·발생 간격·밀어내기 향상',
               evo:{ name:'기절 음파',     icon:'sonicEvo', desc:'음파에 맞은 적이 0.5초간 경직된다' } },
   fireball: { name:'파이어볼', map:2, icon:'fireball', desc: l => l===0 ? '범위 피해를 주는 불덩이를 쏜다' : '피해·폭발 범위·쿨타임 향상',
-              evo:{ name:'인페르노 볼',   icon:'fireballEvo', desc:'거대한 불덩이를 땅에 던진다. 굴러가며 불길을 남기고 대량의 피해를 준다' } },
+              evo:{ name:'인페르노 볼',   icon:'fireballEvo', desc:'거대한 불덩이 6개를 땅에 던진다. 사방으로 굴러가며 불길을 남기고 대량의 피해를 준다' } },
   golem:    { name:'흙골렘',   map:2, icon:'earthGolem', desc: l => l===0 ? '흙골렘을 일정 시간마다 소환한다. 체력이 있고 적을 유인한다' : '최대 골렘 수 +1, 크기·피해·체력 증가, 소환 간격 감소',
               evo:{ name:'대지 골렘',     icon:'golemEvo', desc:'거대한 대지 골렘이 영구히 유지되며 강력한 광범위 공격을 한다' } },
   emfield:  { name:'전자기장', map:2, icon:'emfield', desc: l => l===0 ? '적이 있는 방향으로 번개 줄기가 뻗어 경직과 피해를 준다' : '번개 줄기의 굵기·피해·길이 증가',
@@ -964,8 +964,8 @@ function updateWaves(dt) {
 function fireFireball() {
   const t = nearest(P, enemies, 560); if (!t) return false;
   const lv = lvl('fireball'), a = Math.atan2(t.y - P.y, t.x - P.x);
-  if (lv >= 7) M2.rollers.push({ x:P.x, y:P.y, a, fall:0.35, t:2.6, r:52, trail:0, hit:new Map() });
-  else projs.push({ kind:'fireball', x:P.x, y:P.y, vx:Math.cos(a)*430, vy:Math.sin(a)*430, a, r:10 + lv, dmg:35 + 18*lv, boom:55 + 12*lv, life:1.5 });
+  if (lv >= 7) for (let i = 0; i < 6; i++) M2.rollers.push({ x:P.x, y:P.y, a:a + i*Math.PI/3, fall:0.35, t:2.6, r:52, trail:0, hit:new Map() });   // 6방향으로 6개
+  else projs.push({ kind:'fireball', x:P.x, y:P.y, vx:Math.cos(a)*430, vy:Math.sin(a)*430, a, r:10 + lv, dmg:35 + 18*lv, boom:90 + 19*lv, life:1.5 });
   return true;
 }
 // 3. 흙골렘: 주기적으로 소환, 체력이 있고 적을 유인. MAX 대지 골렘: 영구 유지, 강력한 광역 공격
@@ -1171,11 +1171,11 @@ function updateMeteors(dt) {
 }
 function updateRollers(dt) {
   for (const r of M2.rollers) {
-    if (r.fall > 0) { r.fall -= dt; r.x += Math.cos(r.a)*260*dt; r.y += Math.sin(r.a)*260*dt; if (r.fall <= 0) explode(r.x, r.y, 120, 160, '#f97316'); continue; }
+    if (r.fall > 0) { r.fall -= dt; r.x += Math.cos(r.a)*260*dt; r.y += Math.sin(r.a)*260*dt; if (r.fall <= 0) explode(r.x, r.y, 160, 160, '#f97316'); continue; }
     r.t -= dt; r.x += Math.cos(r.a)*230*dt; r.y += Math.sin(r.a)*230*dt;
-    r.trail -= dt; if (r.trail <= 0) { r.trail = 0.18; pools.push({ x:r.x, y:r.y, r:55, t:2.5, tick:0, dmg:35 }); }
+    r.trail -= dt; if (r.trail <= 0) { r.trail = 0.25; pools.push({ x:r.x, y:r.y, r:55, t:2.5, tick:0, dmg:35 }); }
     for (const e of enemies) if (e.hp > 0 && dist2(r, e) < (r.r + e.r)**2 && time - (r.hit.get(e) || -9) > 0.4) { r.hit.set(e, time); damageEnemy(e, 220, Math.cos(r.a)*200, Math.sin(r.a)*200); }
-    for (let i = 0; i < 4; i++) particles.push({ s:rand(3,8), x:r.x + rand(-30,30), y:r.y + rand(-30,30), vx:rand(-60,60), vy:rand(-120,10), t:0.35, c:['#ef4444','#fb923c','#fde047'][i % 3] });
+    for (let i = 0; i < 2; i++) particles.push({ s:rand(3,8), x:r.x + rand(-30,30), y:r.y + rand(-30,30), vx:rand(-60,60), vy:rand(-120,10), t:0.35, c:['#ef4444','#fb923c','#fde047'][i % 3] });
   }
   M2.rollers = M2.rollers.filter(r => r.t > 0);
 }
@@ -1428,7 +1428,7 @@ function updateStatus(dt) {
 function updateMap2(dt, cm) {
   const cast = (k, fn, cd) => { if (!lvl(k)) return; P.cd[k] -= dt; if (P.cd[k] <= 0 && fn()) P.cd[k] = cd(lvl(k)) * cm; };
   cast('sonic',     emitSonic,    l => l >= 7 ? 1.2 : 2.4 - 0.18*l);
-  cast('fireball',  fireFireball, l => l >= 7 ? 2.6 : 1.8 - 0.15*l);
+  cast('fireball',  fireFireball, l => l >= 7 ? 2.2 : 1.2 - 0.11*l);
   cast('emfield',   castArcs,     l => l >= 7 ? 0.8 : 1.0);
   cast('railgun',   fireRail,     l => (l >= 7 ? 3.0 : 3.2 - 0.25*l) / 3);
   if (lvl('palm') && lvl('palm') < 7) cast('palm', firePalm, l => 1.7 - 0.09*l);
@@ -3956,8 +3956,8 @@ const SKILL_STATS = {
   vampire:  l => l >= 7 ? [['구체 수', 9, '개'], ['구체 피해', 40, 'dmg'], ['처치 시 회복', 5, ''], ['명중 시 회복(타 3개 만렙)', 2, ''], ['구체 쿨타임', 0.76, 'cd'], ['오라 반경', 190, ''], ['흡수 피해(0.4초마다)', 28, 'dmg'], ['흡수 체력 회복', 10, '%'], ['초당 최대 회복', 30, '']]
                           : [['구체 수', 2 + l, '개'], ['피해', 12 + 4*l, 'dmg'], ['처치 시 회복', 5, ''], ['명중 시 회복(타 스킬 3개 만렙 후)', 2, ''], ['쿨타임', 1.6 - 0.12*l, 'cd']],
   sonic:    l => [['피해', l >= 7 ? 110 : 16 + 9*l, 'dmg'], ['발생 간격', l >= 7 ? 1.2 : 2.4 - 0.18*l, 'cd'], ['범위(반경)', l >= 7 ? 320 : 190 + 10*l, ''], ['밀어내기', l >= 7 ? 800 : 350 + 60*l, ''], ['경직', l >= 7 ? '0.5초' : '없음']],
-  fireball: l => l >= 7 ? [['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.6, 'cd']]
-                          : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 55 + 12*l, ''], ['쿨타임', 1.8 - 0.15*l, 'cd']],
+  fireball: l => l >= 7 ? [['개수', 6, '개'], ['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.2, 'cd']]
+                          : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 90 + 19*l, ''], ['쿨타임', 1.2 - 0.11*l, 'cd']],
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
                           : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 70 : 14 + 7*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '가까운 적(260 이내)' : '없음']],
@@ -4060,8 +4060,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.13.0';
+const VERSION = '2.13.1';
 const CHANGELOG = [
+  { v:'2.13.1', date:'2026-12-01', items:[
+    '파이어볼 폭발 범위 증가, 쿨타임 감소',
+    '인페르노 볼: 한 번에 6개를 사방으로 굴림, 착지 폭발 범위·쿨타임 개선',
+  ] },
   { v:'2.13.0', date:'2026-11-30', items:[
     '5배속 기능: 화면 오른쪽 위 배속 버튼 또는 F 키',
   ] },
