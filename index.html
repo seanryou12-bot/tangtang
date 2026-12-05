@@ -2583,6 +2583,49 @@ Object.assign(ICONS, {
   parasiteEvo() { ctx.shadowColor = '#e11d48'; ctx.shadowBlur = 18; sh('#4c0519', () => circ(0, 0, .98)); ctx.shadowBlur = 0; ctx.save(); ctx.rotate(-Math.PI/4); ctx.scale(.031, .031); drawParasiteBlade(); ctx.restore(); sh('#be123c', () => circ(.62, .55, .13), .05); sh('#be123c', () => circ(-.65, -.5, .1), .04); },
 });
 Object.assign(ICONS, {
+  hypnotist() {
+    sh('#4c1d95', () => poly([[-.6,.38],[.6,.38],[.68,.98],[-.68,.98]]));
+    sh('#c4b5fd', () => poly([[-.14,.42],[.14,.42],[0,.9]]), .05);
+    sh('#ffe0bd', () => circ(0, -.14, .6));
+    sh('#312e81', () => poly([[-.66,-.28],[-.5,-.78],[-.1,-.6],[.1,-.9],[.34,-.6],[.62,-.76],[.66,-.26],[.3,-.4],[-.3,-.38]]), .07);
+    sh('#7c3aed', () => poly([[-.46,-.52],[.46,-.52],[.3,-.96],[0,-1.08],[-.3,-.96]]), .07);        // 보라 모자
+    sh('#a78bfa', () => ell(0, -.5, .62, .12), .06);
+    for (const x of [-.24, .24]) {                                                                 // 소용돌이 눈
+      sh('#fff', () => circ(x, -.08, .17), .05);
+      ctx.strokeStyle = '#6d28d9'; ctx.lineWidth = .05; ctx.beginPath();
+      for (let a = 0; a < 11; a += .4) { const r = .015 + a*.012; a ? ctx.lineTo(x + Math.cos(a)*r, -.08 + Math.sin(a)*r) : ctx.moveTo(x, -.08); } ctx.stroke();
+    }
+    ln(-.12, .24, .12, .24, OUT, .07);
+    ln(.62, .18, .62, .5, '#d1d5db', .04); sh('#fde047', () => circ(.62, .62, .18), .06); sh('#fef9c3', () => circ(.62, .62, .08), .03);   // 흔들리는 펜던트
+  },
+  physicist() {
+    sh('#f8fafc', () => poly([[-.62,.34],[.62,.34],[.72,.98],[-.72,.98]]));
+    ln(0, .38, 0, .98, '#cbd5e1', .06); sh('#38bdf8', () => poly([[-.16,.4],[.16,.4],[0,.7]]), .05);
+    sh('#ffe0bd', () => circ(0, -.12, .6));
+    sh('#e5e7eb', () => poly([[-.74,-.1],[-.78,-.6],[-.42,-.5],[-.34,-.98],[-.05,-.62],[.2,-1.04],[.36,-.6],[.7,-.82],[.66,-.3],[.78,-.02],[.5,-.3],[-.5,-.3]]), .07);   // 헝클어진 흰머리
+    for (const x of [-.26, .26]) { ctx.strokeStyle = OUT; ctx.lineWidth = .08; ctx.fillStyle = 'rgba(186,230,253,.55)'; ctx.beginPath(); ctx.arc(x, -.08, .2, 0, 7); ctx.fill(); ctx.stroke(); eye(x, -.08, .09); }
+    ln(-.06, -.08, .06, -.08, OUT, .07);
+    ln(-.42, -.18, -.62, -.28, OUT, .06);
+    sh('#7f1d1d', () => ell(0, .22, .09, .07), .04);
+    ctx.save(); ctx.translate(.74, .5); ctx.strokeStyle = OUT; ctx.lineWidth = .1;                  // 원자 모형
+    for (const r of [0, 1.05, 2.1]) { ctx.beginPath(); ctx.ellipse(0, 0, .3, .12, r, 0, 7); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = .06; ctx.stroke(); }
+    sh('#facc15', () => circ(0, 0, .07), .03); ctx.restore();
+  },
+  flamearcher() {
+    ln(.84, -.7, .84, .9, '#7c2d12', .13); ctx.strokeStyle = OUT; ctx.lineWidth = .1; ctx.beginPath(); ctx.moveTo(.84, -.7); ctx.quadraticCurveTo(1.2, .1, .84, .9); ctx.stroke();   // 활
+    ctx.strokeStyle = '#9a3412'; ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(.84, -.7); ctx.quadraticCurveTo(1.2, .1, .84, .9); ctx.stroke();
+    ln(.84, -.7, .84, .9, '#fde68a', .025);
+    ln(.2, .1, .98, .1, '#78350f', .05); sh('#f97316', () => poly([[.98,.02],[1.18,.1],[.98,.18]]), .04);
+    ctx.shadowColor = '#f97316'; ctx.shadowBlur = 8; sh('#fb923c', () => poly([[.28,.04],[.12,.1],[.28,.16]]), .03); ctx.shadowBlur = 0;
+    sh('#7f1d1d', () => poly([[-.58,.36],[.58,.36],[.66,.98],[-.66,.98]]));
+    sh('#451a03', () => poly([[-.6,.36],[.6,.36],[.5,.5],[-.5,.5]]), .05);
+    sh('#b91c1c', () => poly([[-.7,-.1],[-.6,-.78],[0,-1.05],[.6,-.78],[.7,-.1],[.5,.4],[-.5,.4]]));      // 붉은 두건
+    sh('#ffe0bd', () => ell(0, -.1, .46, .42));
+    sh('#7f1d1d', () => poly([[-.5,-.28],[.5,-.28],[.44,-.14],[-.44,-.14]]), .04);                      // 눈가리개 천
+    eye(-.2, -.06, .13); eye(.2, -.06, .13); blush(-.34, .12); blush(.34, .12);
+    ln(-.1, .18, .1, .18, OUT, .07);
+    ctx.shadowColor = '#f97316'; ctx.shadowBlur = 8; ln(-.64, .5, -.64, .98, '#451a03', .16); sh('#fb923c', () => poly([[-.64,.2],[-.78,.5],[-.64,.46],[-.5,.5]]), .04); ctx.shadowBlur = 0;     // 화살통
+  },
   sonicist() {
     sh('#0f766e', () => poly([[-.55,.4],[.55,.4],[.62,.98],[-.62,.98]]));                      // 로브
     sh('#5eead4', () => poly([[-.14,.45],[.14,.45],[0,.82]]), .05);
@@ -3816,6 +3859,9 @@ const CHARS2 = [
   { id:'sonicist', map:2, name:'음파술사',   icon:'sonicist', start:'sonic',    cost:0,     desc:'2번 맵 기본 캐릭터' },
   { id:'pyro',     map:2, name:'화염술사',   icon:'mage',    start:'fireball', cost:30000, desc:'파이어볼로 시작' },
   { id:'tesla',    map:2, name:'전기 기술자', icon:'robot',   start:'emfield',  cost:30000, desc:'전자기장으로 시작' },
+  { id:'hypno',    map:2, name:'최면술사',   icon:'hypnotist',  start:'halluc',    cost:30000, desc:'환각음파로 시작' },
+  { id:'physicist',map:2, name:'물리학자',   icon:'physicist',  start:'gravity',   cost:30000, desc:'중력탄으로 시작' },
+  { id:'archer',   map:2, name:'화염궁수',   icon:'flamearcher',start:'firearrow', cost:30000, desc:'불꽃화살로 시작' },
 ];
 const curChar = () => MAPID === 2 ? (CHARS2.find(c => c.id === SAVE.char2) || CHARS2[0]) : (CHARS.find(c => c.id === SAVE.char) || CHARS[0]);
 const charIcon = () => curChar().icon;
@@ -4060,8 +4106,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.13.1';
+const VERSION = '2.14.0';
 const CHANGELOG = [
+  { v:'2.14.0', date:'2026-12-05', items:[
+    '붉은 고원 새 캐릭터 3종: 최면술사(환각음파), 물리학자(중력탄), 화염궁수(불꽃화살)',
+  ] },
   { v:'2.13.1', date:'2026-12-01', items:[
     '파이어볼 폭발 범위 증가, 쿨타임 감소',
     '인페르노 볼: 한 번에 6개를 사방으로 굴림, 착지 폭발 범위·쿨타임 개선',
