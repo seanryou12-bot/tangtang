@@ -1203,7 +1203,8 @@ function updateCurse(dt) {
 function fireGravity() {
   const c = enemies.filter(e => dist2(P, e) < 480*480); if (!c.length) return false;
   const lv = lvl('gravity'), n = 1 + Math.floor(lv / 3);
-  for (let i = 0; i < n; i++) { const t = c[Math.floor(Math.random()*c.length)]; M2.fields.push({ x:t.x, y:t.y, r:90 + 13*lv, dmg:4 + 3*lv, t:2.6, delay:0.35, tick:0, sx:P.x, sy:P.y }); }
+  const near = nearest(P, c, 1e9);
+  for (let i = 0; i < n; i++) { const t = i ? c[Math.floor(Math.random()*c.length)] : near; M2.fields.push({ x:t.x, y:t.y, r:130 + 18*lv, dmg:4 + 3*lv, t:2.6, delay:0.35, tick:0, sx:P.x, sy:P.y }); }
   return true;
 }
 function pullAndHurt(f, dt, pull) {
@@ -1219,8 +1220,8 @@ function updateFields(dt) {
   for (const f of M2.fields) { if (f.delay > 0) { f.delay -= dt; continue; } f.t -= dt; pullAndHurt(f, dt, 130); }
   M2.fields = M2.fields.filter(f => f.t > 0);
   if (lvl('gravity') >= 7) {
-    P.gfields = P.gfields || Array.from({ length:6 }, () => ({ r:105, dmg:30, tick:0 }));
-    P.gfields.forEach((f, i) => { const a = time*0.5 + i*Math.PI/3; f.x = P.x + Math.cos(a)*220; f.y = P.y + Math.sin(a)*220; pullAndHurt(f, dt, 170); });
+    P.gfields = P.gfields || Array.from({ length:6 }, () => ({ r:150, dmg:30, tick:0 }));
+    P.gfields.forEach((f, i) => { const a = time*0.5 + i*Math.PI/3; f.x = P.x + Math.cos(a)*160; f.y = P.y + Math.sin(a)*160; pullAndHurt(f, dt, 170); });
   } else P.gfields = null;
 }
 // 13. 신성한 검: 하늘에서 거대한 검이 낙하, 맞은 적 하나당 체력 회복. MAX 산달폰: 보라 줄기 검이 회전
@@ -1436,7 +1437,7 @@ function updateMap2(dt, cm) {
   cast('poison',    emitPoison,   l => l >= 7 ? 5 : 4 - 0.3*l);
   cast('halluc',    emitHalluc,   l => l >= 7 ? 7 : 9.5 - 0.6*l);
   if (lvl('firearrow')) { if (lvl('firearrow') >= 7) cast('firearrow', callMeteors, () => 2.4); else cast('firearrow', fireArrow, l => 1.5 - 0.1*l); }
-  if (lvl('gravity') && lvl('gravity') < 7) cast('gravity', fireGravity, l => 5 - 0.35*l);
+  if (lvl('gravity') && lvl('gravity') < 7) cast('gravity', fireGravity, l => 3.6 - 0.35*l);
   updateWaves(dt); updateGolems(dt); updateBeams(dt); updateTornado(dt); updateFrost(dt); updateClouds(dt);
   updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateSwords(dt); updateShards(dt); updateParasite(dt);
   for (const a of arcs) a.t -= dt; arcs = arcs.filter(a => a.t > 0);
@@ -4017,8 +4018,8 @@ const SKILL_STATS = {
   firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.4, 'cd']]
                           : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
   curse:    l => [['지속 피해(매초)', l >= 7 ? 30 : 2 + 2*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 20% 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
-  gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 105, '']]
-                          : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 90 + 13*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 5 - 0.35*l, 'cd']],
+  gravity:  l => l >= 7 ? [['중력장', 6, '곳'], ['피해(0.25초)', 30, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 150, '']]
+                          : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력장 반경', 130 + 18*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 3.6 - 0.35*l, 'cd']],
   holysword:l => l >= 7 ? [['검 길이', 360, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
                           : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
   parasite: l => { const sp = paraSpec(l); return [['베기 피해', sp.dmg, 'dmg'], ['감지 범위', sp.range, ''], ['공격 간격', sp.cd, 'cd'], ['자동 사냥', l === 7 ? '10초 (쿨타임 20초)' : '없음'], ['연속 베기', l === 7 ? '14연격' : '없음'], ['체력 감소', l >= 8 ? 0 : 25 * l, '']]; },
@@ -4106,8 +4107,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.14.0';
+const VERSION = '2.14.1';
 const CHANGELOG = [
+  { v:'2.14.1', date:'2026-12-07', items:[
+    '중력탄 버프: 범위 증가, 쿨타임 감소, 첫 발은 가장 가까운 적을 노림',
+    '중력장: 범위가 커지고 플레이어에게 더 가까이 열림',
+  ] },
   { v:'2.14.0', date:'2026-12-05', items:[
     '붉은 고원 새 캐릭터 3종: 최면술사(환각음파), 물리학자(중력탄), 화염궁수(불꽃화살)',
   ] },
