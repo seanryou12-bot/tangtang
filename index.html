@@ -345,7 +345,7 @@ const UPGRADES = {
   drone:    { name:'공격용 드론', icon:'drone', desc: l => l===0 ? '따라다니며 적을 자동 사격하는 드론' : '레벨마다 드론 +1기, 드론·탄 크기, 연사 속도, 발사 수 증가',
               evo:{ name:'레이저 드론', icon:'droneEvo', desc:'드론 6기가 관통탄을 연사한다' } },
   boots:    { name:'신발',       icon:'boots', desc: l => l===0 ? '이동속도 증가' : '이동속도 추가 증가',
-              evo:{ name:'질풍 신발',   icon:'bootsEvo', desc:'이동속도 대폭 증가, 몸에 닿는 적에게 피해, 이동 중 받는 피해 -20%' } },
+              evo:{ name:'질풍 신발',   icon:'bootsEvo', desc:'이동속도 대폭 증가, 지나간 자리에 불길, 몸에 닿는 적에게 피해, 이동 중 받는 피해 -20%' } },
   scroll:   { name:'닌자 스크롤', icon:'scroll', desc: l => l===0 ? '경험치 획득량 +20%' : '경험치 획득량 +20% 추가',
               evo:{ name:'비전서',     icon:'book', desc:'경험치 3배, 보석 흡수 범위 대폭 증가, 자석 아이템으로 모은 경험치는 추가로 3배' } },
   heart:    { name:'체력 증가',   icon:'heart', desc: l => l===0 ? '최대 체력 +100, 즉시 회복' : '최대 체력 +100 추가',
@@ -395,6 +395,8 @@ const UPGRADES = {
   parasite: { name:'기생검',   map:2, icon:'parasite', max:8,
               desc: l => l===0 ? '허공의 기생검이 가까운 적을 벤다. 레벨마다 체력 -25, 최대 레벨에서 자동 사냥' : l >= 7 ? '???' : '피해·감지 범위·공격 속도 증가, 체력 -25',
               evo:{ name:'기생자',        icon:'parasiteEvo', desc:'← → 동시에(모바일은 버튼) 10초 자동 사냥: 돌진·연속 베기, 무적. 쿨타임 20초' } },
+  orestone: { name:'에너지 원석', map:2, icon:'orestone', desc: l => l===0 ? '원소 공격(불·얼음·번개·독) 피해 +10%, 원소 피해 10% 감소' : '원소 공격 피해 +10%, 원소 면역 +10%',
+              evo:{ name:'원소방패',      icon:'elemShield', desc:'원소 공격 피해 5배, 모든 원소 면역 90%. 오색 방어막이 주위 적의 원소 면역을 없앤다' } },
   dmgup:    { name:'공격력 강화', icon:'powerup', desc: l => l===0 ? '모든 공격력 +5% (레벨 제한 없음)' : '모든 공격력 +5% 추가', evo:null },
   soccer:   { name:'축구공',     icon:'ball', desc: l => l===0 ? '적들 사이를 튕겨 다니는 축구공을 찬다' : '레벨마다 공 +1개, 공 크기·튕기는 횟수·피해 증가',
               evo:{ name:'불꽃 슈팅',   icon:'ballEvo', desc:'불타는 거대 축구공 6개가 15번씩 튕기며 폭발한다' } },
@@ -431,6 +433,7 @@ Object.assign(ENEMY_TYPES, {
   pyromancer: { icon:'pyromancer', hp:78,   speed:55,  dmg:10, r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'fire' },
   cryomancer: { icon:'cryomancer', hp:90,   speed:55,  dmg:8,  r:15, size:38,  gem:2,  like:'spitter',  ranged:true, cast:'ice' },
   stormcaller:{ icon:'stormcaller',hp:90,   speed:55,  dmg:14, r:15, size:38,  gem:3,  like:'spitter',  ranged:true, cast:'bolt' },
+  venomtoad:  { icon:'venomtoad',  hp:96,   speed:55,  dmg:10, r:16, size:40,  gem:2,  like:'spitter',  ranged:true, cast:'poison' },
   phantom:    { icon:'phantom',    hp:117,   speed:80,  dmg:14, r:16, size:42,  gem:3,  like:'wolf',   ghost:true },
   demonling:  { icon:'demonling',  hp:44,   speed:95,  dmg:9,  r:11, size:28,  gem:1,  like:'dog' },
   demonchief: { icon:'demonchief', hp:468,  speed:55,  dmg:14, r:18, size:50,  gem:8,  like:'knight',   ranged:true, cast:'fire', chief:true },
@@ -464,7 +467,7 @@ let P, items, enemies, gems, projs, pools, orbs = [], drones = [], ebullets, flo
 let cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN, itemT, banner = 0, bannerTxt = '', lvChoices = [], cardRects = [];
 
 function start() {
-  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, mergeT:0, huntT:0, huntCd:0, slowT:0, packT:0, ebeams:[], rings:[], lava:[], pending:0,
+  P = { x:0, y:0, hp:100, maxHp:100, r:12, xp:0, level:1, need:5, face:1, hurtT:0, inv:0, mergeT:0, huntT:0, huntCd:0, slowT:0, psnT:0, psnDps:0, psnTick:0, fireStep:0, packT:0, ebeams:[], rings:[], lava:[], pending:0,
         w:Object.fromEntries(WEAPON_KEYS.map(k => [k, 0])),
         cd:{kunai:0, molotov:1, rocket:1, shuriken:1.5, lightning:2, laser:3, brick:2, soccer:1.5, vampire:1, sonic:0.5, fireball:0.5, emfield:0.5, golem:0.5, railgun:1, palm:0.5, frost:0, poison:1, halluc:3, firearrow:0.5, curse:0, gravity:1, holysword:1, parasite:0}, vampT:0, dcd:[], shieldCharges:0, shieldT:0, orbAngle:0,
         auraT:0, spikeT:0, freeze:0, freezeCd:12, revived:false };
@@ -531,6 +534,8 @@ function ringPos(extra = 40) {
 }
 // 붉은 고원 후반 체력 추가 배수: 6분까지 1배, 9분 2배, 12분 약 3.8배, 15분 약 6.2배, 20분 약 11배
 const lateBoost = (t, m) => m === 2 ? 1 + Math.pow(Math.max(0, t - 360) / 180, 1.5) : 1;
+const IMMUNE_FROM = 420, IMMUNE_CHANCE = 0.4;
+const EL_COL = { fire:'#fb923c', ice:'#7dd3fc', bolt:'#fde047', poison:'#84cc16' };
 function spawnEnemy(type, at) {
   const t = ENEMY_TYPES[type], p = at || ringPos();
   const late = Math.max(0, time - 240);   // 4분까지는 체력 증가 없음 (이후 후반일수록 가파르게 강해짐)
@@ -542,6 +547,7 @@ function spawnEnemy(type, at) {
     hp:t.hp*scale, maxHp:t.hp*scale, speed:t.speed*(1+Math.min(Math.max(0, time - 120)/350, 0.8)) * rand(.9,1.1),
     dmg:t.dmg * (1 + Math.max(0, time - 180) / 130) * (1 + 0.01 * pw), r:t.r, size:t.size, icon:t.icon, gem:t.gem,
     flash:0, hitCd:0, gHit:0, kx:0, ky:0, kbMul:1, ranged:t.ranged, fireT:rand(3,6), cast:t.cast, support:t.support, supT:rand(1,3), ghost:t.ghost, phase:rand(0, 2), chief:t.chief, charger:t.charger, chargeCd:rand(2,5), windT:0, dashT:0, dx:0, dy:0, rage:0 });
+  if (MAPID === 2 && time >= IMMUNE_FROM && t.cast && !t.chief && Math.random() < IMMUNE_CHANCE) enemies[enemies.length - 1].immune = t.cast;   // 후반: 자기 원소에 면역인 술사
   if (!big && Math.random() < Math.min(0.3, Math.max(0, time - 180) / 1500)) {   // 3분~: 엘리트 (체력 3배)
     const en = enemies[enemies.length - 1];
     en.elite = true; en.hp *= 2; en.maxHp *= 2; en.dmg *= 1.3; en.size *= 1.15; en.r *= 1.1; en.gem *= 2;
@@ -633,7 +639,7 @@ function bossAI(e, dt) {
     } else if (atk === 'rain') {                             // 플레이어 주변에 낙하 공격
       for (let i = 0; i < 4 + Math.ceil(e.idx / 2); i++) {
         const a = Math.random() * 6.28, dd = Math.random() * 230, t0 = 1.0 + i * 0.14;
-        hazards.push({ x:P.x + Math.cos(a)*dd, y:P.y + Math.sin(a)*dd, r:68, t:t0, tmax:t0, dmg:e.dmg * 0.4 });
+        hazards.push({ x:P.x + Math.cos(a)*dd, y:P.y + Math.sin(a)*dd, r:68, t:t0, tmax:t0, dmg:e.dmg * 0.4, el:e.shot && e.shot[0] });
       }
     } else if (atk === 'summon') {                           // 졸개 소환
       const types = MAPID === 2 && e.idx === 2 ? ['buffimp', 'scorpion'] : e.idx < 3 ? ['bug', 'dog'] : e.idx < 5 ? ['knight', 'wolf'] : ['reaper', 'knight'];
@@ -678,6 +684,7 @@ function castAt(e, d, foe) {                         // 원거리 공격 (독탄
   if (e.cast === 'bolt') { e.fireT = 6; P.ebeams.push({ src:e, a:Math.atan2(uy, ux), x:e.x, y:e.y, t:0.9, fired:0, dmg, friend:!!foe }); }
   else if (e.cast === 'fire') { e.fireT = 5; shot(220, { r:10, kind:'fire' }); }
   else if (e.cast === 'ice') { e.fireT = 5.5; shot(260, { r:8, kind:'ice' }); }
+  else if (e.cast === 'poison') { e.fireT = 5; shot(210, { r:9, kind:'venom' }); }
   else { e.fireT = 5.5; shot(230, { r:8, green:true }); }
 }
 function updateBossFx(dt) {                          // 충격파 고리, 용암 웅덩이
@@ -696,7 +703,7 @@ function updateBossFx(dt) {                          // 충격파 고리, 용암
   for (const v of P.lava) {
     if (v.warn > 0) { v.warn -= dt; continue; }
     v.t -= dt; v.tick -= dt;
-    if (v.tick <= 0 && d(v) < v.r) { v.tick = 0.5; hurtPlayer(v.dmg); }
+    if (v.tick <= 0 && d(v) < v.r) { v.tick = 0.5; hurtPlayer(v.dmg, 'fire'); }
   }
   P.lava = P.lava.filter(v => v.t > 0);
 }
@@ -732,7 +739,7 @@ function updateEnemyBolts(dt) {                      // 번개: 선으로 예고
         const l = Math.max(0, Math.min(BEAM_LEN, (o.x - b.x)*cx + (o.y - b.y)*cy));
         if (Math.hypot(o.x - b.x - cx*l, o.y - b.y - cy*l) < o.r + 10) { o.hp -= b.dmg; o.flash = 0.1; }
       }
-    } else if (Math.hypot(P.x - b.x - cx*q, P.y - b.y - cy*q) < P.r + 10) hurtPlayer(b.dmg);
+    } else if (Math.hypot(P.x - b.x - cx*q, P.y - b.y - cy*q) < P.r + 10) hurtPlayer(b.dmg, 'bolt');
     b.pts = [[b.x, b.y]];
     for (let l = 40; l <= BEAM_LEN; l += 40) { const j = rand(-14, 14); b.pts.push([b.x + cx*l - cy*j, b.y + cy*l + cx*j]); }
   }
@@ -792,6 +799,7 @@ function director(dt) {
         if (chance(120, 0.04, 0.09)) special = 'cryomancer';
         if (chance(190, 0.04, 0.09)) special = 'stormcaller';
         if (special && count(e => e.ranged && !e.chief) >= SPITTER_MAX) special = null;   // 원소술사는 합쳐서 최대 8
+        if (chance(100, 0.05, 0.09) && count(e => e.ranged && !e.chief) < SPITTER_MAX) special = 'venomtoad';
         if (chance(150, 0.05, 0.09) && count(e => e.ghost) < GHOST_MAX) special = 'phantom';
         if (chance(100, 0.02, 0.05) && count(e => e.support === 'heal') < IMP_MAX) special = 'healimp';
         if (chance(160, 0.02, 0.05) && count(e => e.support === 'rage') < IMP_MAX) special = 'buffimp';
@@ -822,8 +830,8 @@ function director(dt) {
   titanT -= dt;
   if (time > 250 && titanT <= 0) { titanT = Math.max(8, 45 - (time - 250) / 15); spawnEnemy(foeOf('titan')); if (time > 500) spawnEnemy(foeOf('titan')); }
 }
-function damageEnemy(e, dmg, kbx = 0, kby = 0) {
-  dmg *= dmgMulNow();
+function damageEnemy(e, dmg, kbx = 0, kby = 0, el) {
+  dmg *= dmgMulNow() * elMul(e, el);
   e.hp -= dmg; e.flash = 0.1; e.kx += kbx * e.kbMul; e.ky += kby * e.kbMul;
   floaters.push({ x:e.x, y:e.y - e.r, txt:Math.round(dmg), t:0.5 });
 }
@@ -870,7 +878,7 @@ function reviveWithGold() {            // 50골드로 부활 (판당 1회)
     const d = Math.hypot(e.x - P.x, e.y - P.y) || 1;
     if (d < 320) damageEnemy(e, 200, (e.x-P.x)/d*600, (e.y-P.y)/d*600);
   }
-  ebullets = []; P.ebeams = []; P.rings = []; P.lava = []; P.slowT = 0;
+  ebullets = []; P.ebeams = []; P.rings = []; P.lava = []; P.slowT = 0; P.psnT = 0;
   particles.push({ x:P.x, y:P.y, ring:320, t:0.5, tmax:0.5, c:'#7df' });
   banner = 2; bannerTxt = '부활!';
   state = 'play';
@@ -885,15 +893,16 @@ function goldDrop(e) {
   else if (type === 'zombie' || type === 'dog' || type === 'bug') put(1, 0.07);
   else put(3, 0.4);
 }
-function hurtPlayer(d) {
+function hurtPlayer(d, el) {
   if (P.inv > 0) return;
+  if (el) d *= 1 - elResist();                  // 에너지 원석: 원소 면역
   d *= 1 - 0.04 * upLv('armor');               // 상점 갑옷
   if (lvl('shield')) d *= 1 - shieldDR();      // 방어막: 받는 피해 30%→60% 감소
   if (lvl('boots') >= 7 && P.moving) d *= 0.8;  // 질풍 신발: 이동 중 받는 피해 -20%
   P.hp -= d; P.hurtT = 0.2;
   if (P.hp <= 0) {
     if ((lvl('heart') >= 7 || P.extraRevive) && !P.revived) {
-      P.revived = true; P.hp = P.maxHp;
+      P.revived = true; P.hp = P.maxHp; P.psnT = 0;
       banner = 2.5; bannerTxt = '불사의 심장으로 부활!';
       for (const e of enemies) {
         const d2 = Math.hypot(e.x-P.x, e.y-P.y) || 1;
@@ -935,8 +944,14 @@ function updateVampAura(dt) {        // 최대 레벨: 그림자 안의 적 체�
 // ==================== 2번 맵 스킬 (tangtang맵2스킬기획서) ====================
 const newM2 = () => ({ slashes:[], shards:[], shardT:0.3, swords:[], golems:[], beams:[], clouds:[], tors:[], fields:[], meteors:[], rollers:[], graves:[], torT:0.5, curseT:1 });
 let M2 = newM2();
+// 원소(el): 'fire' 파이어볼·불꽃화살, 'ice' 빙결 오라, 'bolt' 전자기장, 'poison' 독가스. 면역 적은 해당 원소 피해 50% 감소
+const stoneLv = () => (P.w.orestone || 0);
+const elBoost = () => stoneLv() >= 7 ? 5 : 1 + 0.1 * stoneLv();
+const elResist = () => stoneLv() >= 7 ? 0.9 : 0.1 * stoneLv();          // 내가 받는 원소 피해 감소
+const elMul = (e, el) => el ? elBoost() * (e.immune === el ? 0.5 : 1) : 1;
+const STRIP_R = 320;                                                     // 원소방패: 이 안의 적은 면역이 사라짐
 const stunEnemy = (e, t) => { e.stun = Math.max(e.stun || 0, e.boss ? t * 0.25 : t); };
-const dot = (e, v) => { if (e.hal > 0 && !e.boss) return; e.hp -= v * dmgMulNow(); };   // 지속 피해 (숫자 표시 없음)
+const dot = (e, v, el) => { if (e.hal > 0 && !e.boss) return; e.hp -= v * dmgMulNow() * elMul(e, el); };   // 지속 피해 (숫자 표시 없음)
 const ring = (x, y, r, c, t = 0.4) => particles.push({ x, y, ring:r, t, tmax:t, c });
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d; };
 const byDist = r => enemies.filter(e => e.hp > 0 && dist2(P, e) < r*r).sort((a, b) => dist2(P, a) - dist2(P, b));
@@ -1018,7 +1033,7 @@ function castArcs() {
   const hit = new Set();
   for (const a of dirs) {
     arcs.push({ from:null, x1:P.x + Math.cos(a)*len, y1:P.y + Math.sin(a)*len, t:0.18, evo, w });
-    for (const e of enemies) if (e.hp > 0 && !hit.has(e) && onLine(e, P.x, P.y, a, len, w)) { hit.add(e); damageEnemy(e, dmg, 0, 0); stunEnemy(e, 0.3); }
+    for (const e of enemies) if (e.hp > 0 && !hit.has(e) && onLine(e, P.x, P.y, a, len, w)) { hit.add(e); damageEnemy(e, dmg, 0, 0, 'bolt'); stunEnemy(e, 0.3); }
   }
   if (evo) {
     const queue = [...hit];
@@ -1027,7 +1042,7 @@ function castArcs() {
       const next = enemies.filter(o => o.hp > 0 && !hit.has(o) && dist2(e, o) < 260*260).sort((a, b) => dist2(e, a) - dist2(e, b)).slice(0, 3);
       for (const o of next) {
         if (hit.size >= 120) break;
-        hit.add(o); queue.push(o); damageEnemy(o, dmg * 0.7, 0, 0); stunEnemy(o, 0.3);
+        hit.add(o); queue.push(o); damageEnemy(o, dmg * 0.7, 0, 0, 'bolt'); stunEnemy(o, 0.3);
         arcs.push({ from:{ x:e.x, y:e.y }, x1:o.x, y1:o.y, t:0.18, evo, w:9 });
       }
     }
@@ -1088,9 +1103,9 @@ function updateFrost(dt) {
       e.cold = (e.cold || 0) + dt;
       e.chill = Math.max(e.chill || 0, maxSlow * Math.min(1, 0.25 + e.cold / 3) * (e.boss ? 0.4 : 1));
       if (e.cold >= 3 && !e.boss) { e.ice = 2.5; e.cold = 0; }
-      if (tick) dot(e, evo ? 40 : 4 + 3*lv);
+      if (tick) dot(e, evo ? 40 : 4 + 3*lv, 'ice');
     } else e.cold = Math.max(0, (e.cold || 0) - dt);
-    if (evo && Math.abs(e.x - P.x) < W/2 + 40 && Math.abs(e.y - P.y) < H/2 + 40) { e.chill = Math.max(e.chill || 0, e.boss ? 0.15 : 0.35); if (tick) dot(e, 25); }
+    if (evo && Math.abs(e.x - P.x) < W/2 + 40 && Math.abs(e.y - P.y) < H/2 + 40) { e.chill = Math.max(e.chill || 0, e.boss ? 0.15 : 0.35); if (tick) dot(e, 25, 'ice'); }
   }
 }
 // 블리자드: 하늘에서 얼음 덩어리가 떨어져 큰 피해 + 70% 둔화(3초)
@@ -1106,7 +1121,7 @@ function updateShards(dt) {
   for (const m of M2.shards) {
     m.t -= dt;
     if (m.t <= 0) {
-      explode(m.x, m.y, 85, 160, '#bae6fd');
+      explode(m.x, m.y, 85, 160, '#bae6fd', 'ice');
       for (const e of enemies) if (dist2(m, e) < (85 + e.r)**2) e.slowT = 3;
       for (let i = 0; i < 10; i++) particles.push({ s:rand(2,6), x:m.x, y:m.y, vx:rand(-200,200), vy:rand(-200,120), t:0.4, c:['#ffffff','#bae6fd','#38bdf8'][i % 3] });
     }
@@ -1122,7 +1137,7 @@ function emitPoison() {
     return true;
   }
   const R = 190 + 32*lv; if (!nearest(P, enemies, R + 60)) return false;
-  for (const e of enemies) if (dist2(P, e) < (R + e.r)**2) poisonEnemy(e, 8 + 6*lv, 3 + 0.5*lv);
+  for (const e of enemies) if (dist2(P, e) < (R + e.r)**2) poisonEnemy(e, 16 + 10*lv, 3 + 0.5*lv);
   M2.clouds.push({ x:P.x, y:P.y, r:R, t:0.9, burst:true });
   return true;
 }
@@ -1131,7 +1146,7 @@ function updateClouds(dt) {
     c.t -= dt; if (c.burst) continue;
     const n = nearest(c, enemies, 700);
     if (n) { const d = Math.hypot(n.x - c.x, n.y - c.y) || 1; c.x += (n.x - c.x)/d*75*dt; c.y += (n.y - c.y)/d*75*dt; }
-    for (const e of enemies) if (dist2(c, e) < (c.r + e.r)**2) poisonEnemy(e, 60, 5);
+    for (const e of enemies) if (dist2(c, e) < (c.r + e.r)**2) poisonEnemy(e, 120, 5);
   }
   M2.clouds = M2.clouds.filter(c => c.t > 0);
 }
@@ -1164,17 +1179,17 @@ function callMeteors() {
 function updateMeteors(dt) {
   for (const m of M2.meteors) {
     m.t -= dt;
-    if (m.t <= 0) { explode(m.x, m.y, 105, 150, '#f97316'); pools.push({ x:m.x, y:m.y, r:70, t:3, tick:0, dmg:30 });
+    if (m.t <= 0) { explode(m.x, m.y, 105, 150, '#f97316', 'fire'); pools.push({ x:m.x, y:m.y, r:70, t:3, tick:0, dmg:30, el:'fire' });
       for (let i = 0; i < 8; i++) particles.push({ s:rand(3,7), x:m.x, y:m.y, vx:rand(-220,220), vy:rand(-220,220), t:0.4, c:['#ef4444','#fb923c','#fde047'][i % 3] }); }
   }
   M2.meteors = M2.meteors.filter(m => m.t > 0);
 }
 function updateRollers(dt) {
   for (const r of M2.rollers) {
-    if (r.fall > 0) { r.fall -= dt; r.x += Math.cos(r.a)*260*dt; r.y += Math.sin(r.a)*260*dt; if (r.fall <= 0) explode(r.x, r.y, 160, 160, '#f97316'); continue; }
+    if (r.fall > 0) { r.fall -= dt; r.x += Math.cos(r.a)*260*dt; r.y += Math.sin(r.a)*260*dt; if (r.fall <= 0) explode(r.x, r.y, 160, 160, '#f97316', 'fire'); continue; }
     r.t -= dt; r.x += Math.cos(r.a)*230*dt; r.y += Math.sin(r.a)*230*dt;
-    r.trail -= dt; if (r.trail <= 0) { r.trail = 0.25; pools.push({ x:r.x, y:r.y, r:55, t:2.5, tick:0, dmg:35 }); }
-    for (const e of enemies) if (e.hp > 0 && dist2(r, e) < (r.r + e.r)**2 && time - (r.hit.get(e) || -9) > 0.4) { r.hit.set(e, time); damageEnemy(e, 220, Math.cos(r.a)*200, Math.sin(r.a)*200); }
+    r.trail -= dt; if (r.trail <= 0) { r.trail = 0.25; pools.push({ x:r.x, y:r.y, r:55, t:2.5, tick:0, dmg:35, el:'fire' }); }
+    for (const e of enemies) if (e.hp > 0 && dist2(r, e) < (r.r + e.r)**2 && time - (r.hit.get(e) || -9) > 0.4) { r.hit.set(e, time); damageEnemy(e, 220, Math.cos(r.a)*200, Math.sin(r.a)*200, 'fire'); }
     for (let i = 0; i < 2; i++) particles.push({ s:rand(3,8), x:r.x + rand(-30,30), y:r.y + rand(-30,30), vx:rand(-60,60), vy:rand(-120,10), t:0.35, c:['#ef4444','#fb923c','#fde047'][i % 3] });
   }
   M2.rollers = M2.rollers.filter(r => r.t > 0);
@@ -1201,7 +1216,7 @@ function updateCurse(dt) {
 }
 // 12. 중력탄: 적을 끌어모으고 중심일수록 큰 피해. MAX 블랙홀: 주위 6곳에 블랙홀
 function fireGravity() {
-  const c = enemies.filter(e => dist2(P, e) < 480*480); if (!c.length) return false;
+  const c = enemies.filter(e => e.hp > 0 && !ghostHidden(e) && dist2(P, e) < 480*480); if (!c.length) return false;   // 보이는 적이 있을 때만
   const lv = lvl('gravity'), n = 1 + Math.floor(lv / 3);
   const near = nearest(P, c, 1e9);
   for (let i = 0; i < n; i++) { const t = i ? c[Math.floor(Math.random()*c.length)] : near; M2.fields.push({ x:t.x, y:t.y, r:130 + 18*lv, dmg:4 + 3*lv, t:2.6, delay:0.35, tick:0, sx:P.x, sy:P.y }); }
@@ -1219,7 +1234,7 @@ function pullAndHurt(f, dt, pull, keep = 0) {          // keep: 플레이어에�
 function updateFields(dt) {
   for (const f of M2.fields) { if (f.delay > 0) { f.delay -= dt; continue; } f.t -= dt; pullAndHurt(f, dt, 130); }
   M2.fields = M2.fields.filter(f => f.t > 0);
-  if (lvl('gravity') >= 7) {
+  if (lvl('gravity') >= 7 && enemies.some(e => e.hp > 0 && !ghostHidden(e) && dist2(P, e) < 420*420)) {   // 주위에 적이 있을 때만
     P.gfields = P.gfields || Array.from({ length:6 }, () => ({ r:260, dmg:35, tick:0 }));
     P.gfields.forEach((f, i) => { const a = time*0.5 + i*Math.PI/3; f.x = P.x + Math.cos(a)*160; f.y = P.y + Math.sin(a)*160; pullAndHurt(f, dt, 170, 160); });
   } else P.gfields = null;
@@ -1412,7 +1427,7 @@ function updateStatus(dt) {
     if (e.slowT > 0) { e.slowT -= dt; e.chill = Math.max(e.chill || 0, e.boss ? 0.3 : 0.7); }   // 얼음 파편: 70% 둔화 (보스 30%)
     if (e.psn > 0) {
       e.psn -= dt; e.ptick = (e.ptick || 0) - dt;
-      if (e.ptick <= 0) { e.ptick = 0.5; dot(e, e.pdps * 0.5); }
+      if (e.ptick <= 0) { e.ptick = 0.5; dot(e, e.pdps * 0.5, 'poison'); }
       if (e.psn <= 0) e.pdps = 0;
     }
     if (e.hal > 0) {
@@ -1439,6 +1454,7 @@ function updateMap2(dt, cm) {
   cast('halluc',    emitHalluc,   l => l >= 7 ? 7 : 9.5 - 0.6*l);
   if (lvl('firearrow')) { if (lvl('firearrow') >= 7) cast('firearrow', callMeteors, () => 2.0); else cast('firearrow', fireArrow, l => 1.5 - 0.1*l); }
   if (lvl('gravity') && lvl('gravity') < 7) cast('gravity', fireGravity, l => 3.6 - 0.35*l);
+  if (lvl('orestone') >= 7) for (const e of enemies) if (e.immune && dist2(P, e) < (STRIP_R + e.r)**2) { e.immune = null; particles.push({ x:e.x, y:e.y, ring:e.r*2, t:0.3, tmax:0.3, c:'#ffffff' }); }
   updateWaves(dt); updateGolems(dt); updateBeams(dt); updateTornado(dt); updateFrost(dt); updateClouds(dt);
   updateMeteors(dt); updateRollers(dt); updateCurse(dt); updateFields(dt); updateSwords(dt); updateShards(dt); updateParasite(dt);
   for (const a of arcs) a.t -= dt; arcs = arcs.filter(a => a.t > 0);
@@ -1478,6 +1494,28 @@ function drawDaze(e) {                                   // 기절 표시: 머�
     const a = time*6 + i*2.094, x = e.x + Math.cos(a)*rx, sy = y + Math.sin(a)*rx*0.35;
     ctx.beginPath(); for (let k = 0; k < 10; k++) { const t = k*Math.PI/5 - Math.PI/2, r = k % 2 ? 2.6 : 6; ctx.lineTo(x + Math.cos(t)*r, sy + Math.sin(t)*r); } ctx.fill();
   }
+}
+function drawImmune(e) {                                 // 원소 면역 표시: 원소 색 고리와 작은 방패
+  const c = EL_COL[e.immune];
+  ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, e.size*0.6, 0, 7); ctx.stroke();
+  const x = e.x + e.size*0.55, y = e.y - e.size*0.5;
+  ctx.fillStyle = c; ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y - 7); ctx.lineTo(x + 6, y + 2); ctx.lineTo(x, y + 9); ctx.lineTo(x - 6, y + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function drawElemShield() {                              // 원소방패: 오색 방어막 + 면역 제거 범위
+  const cols = ['#f87171', '#fbbf24', '#4ade80', '#38bdf8', '#c084fc'];
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 20; i++) {
+    const a = time*0.4 + i*Math.PI/10;
+    ctx.strokeStyle = cols[i % 5]; ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, STRIP_R, a, a + 0.18); ctx.stroke();
+  }
+  const g = ctx.createRadialGradient(P.x, P.y, 10, P.x, P.y, 50);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.28)');
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(P.x, P.y, 50, 0, 7); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const a = time*3 + i*Math.PI*0.4;
+    ctx.shadowColor = cols[i]; ctx.shadowBlur = 16; ctx.strokeStyle = cols[i]; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(P.x, P.y, 46 + 3*Math.sin(time*5 + i), a, a + 1.1); ctx.stroke();
+  }
+  ctx.restore();
 }
 function drawStatus(e) {
   if (e.ice > 0) { ctx.fillStyle = 'rgba(147,220,255,.55)'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(e.x - e.size*0.45, e.y - e.size*0.5, e.size*0.9, e.size, 6); ctx.fill(); ctx.stroke(); }
@@ -1641,10 +1679,10 @@ function fireRocket() {
   }
   return true;
 }
-function explode(x, y, r, dmg, col = '#fa4') {
+function explode(x, y, r, dmg, col = '#fa4', el) {
   for (const e of enemies) if ((e.x-x)**2 + (e.y-y)**2 < (r+e.r)**2) {
     const d = Math.hypot(e.x-x, e.y-y) || 1;
-    damageEnemy(e, dmg, (e.x-x)/d*120, (e.y-y)/d*120);
+    damageEnemy(e, dmg, (e.x-x)/d*120, (e.y-y)/d*120, el);
   }
   particles.push({ x, y, ring:r, t:0.3, tmax:0.3, c:col });
 }
@@ -1945,12 +1983,12 @@ function updateProjs(dt) {
       p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
       particles.push({ s:rand(2,4), x:p.x, y:p.y, vx:rand(-30,30), vy:rand(-30,30), t:0.2, c:'#fb923c' });
       const hit = enemies.find(e => e.hp > 0 && dist2(p, e) < (p.r + e.r)**2);
-      if (hit || p.life <= 0) { if (hit) damageEnemy(hit, p.dmg, p.vx*0.08, p.vy*0.08); p.life = 0; pools.push({ x:p.x, y:p.y, r:p.fireR, t:2.5, tick:0, dmg:p.fireD }); }
+      if (hit || p.life <= 0) { if (hit) damageEnemy(hit, p.dmg, p.vx*0.08, p.vy*0.08, 'fire'); p.life = 0; pools.push({ x:p.x, y:p.y, r:p.fireR, t:2.5, tick:0, dmg:p.fireD, el:'fire' }); }
     } else if (p.kind === 'fireball') {
       p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
       for (let i = 0; i < (p.evo ? 4 : 2); i++) particles.push({ s:rand(2, p.evo ? 7 : 4.5), x:p.x + rand(-5,5), y:p.y + rand(-5,5), vx:-p.vx*0.25 + rand(-50,50), vy:-p.vy*0.25 + rand(-50,50), t:0.25, c:['#ef4444','#fb923c','#fde047'][Math.floor(Math.random()*3)] });
       if (p.life <= 0 || enemies.some(e => e.hp > 0 && dist2(p, e) < (p.r + e.r)**2)) {
-        p.life = 0; explode(p.x, p.y, p.boom, p.dmg, '#fb923c');
+        p.life = 0; explode(p.x, p.y, p.boom, p.dmg, '#fb923c', 'fire');
       }
     } else if (p.kind === 'vamp') {
       p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
@@ -2057,7 +2095,7 @@ function updateProjs(dt) {
     f.t -= dt; f.tick -= dt;
     if (f.tick <= 0) {
       f.tick = 0.3;
-      for (const e of enemies) if ((e.x-f.x)**2 + (e.y-f.y)**2 < (f.r + e.r)**2) damageEnemy(e, f.dmg);
+      for (const e of enemies) if ((e.x-f.x)**2 + (e.y-f.y)**2 < (f.r + e.r)**2) damageEnemy(e, f.dmg, 0, 0, f.el);
     }
   }
   pools = pools.filter(f => f.t > 0);
@@ -2078,6 +2116,11 @@ function update(dt) {
   P.moving = m > 0;
   if (m) { dx /= m; dy /= m; const sv = speedOf() * (P.slowT > 0 ? 0.6 : 1); P.x += dx*sv*dt; P.y += dy*sv*dt; if (dx) P.face = dx > 0 ? 1 : -1; }
   P.hurtT -= dt; P.inv -= dt; P.slowT -= dt;
+  if (P.psnT > 0) {                                        // 중독: 0.5초마다 피해
+    P.psnT -= dt; P.psnTick -= dt;
+    if (P.psnTick <= 0) { P.psnTick = 0.5; hurtPlayer(P.psnDps * 0.5, 'poison'); if (state !== 'play') return; }
+  }
+  if (lvl('boots') >= 7 && P.moving) { P.fireStep -= speedOf() * dt; if (P.fireStep <= 0) { P.fireStep = 34; pools.push({ x:P.x, y:P.y + 8, r:30, t:3, tick:0, dmg:25 }); } }   // 지나간 자리에 불길
   if (lvl('boots') >= 7) { P.trailT -= dt; if (P.trailT <= 0) { P.trailT = 0.04; P.trail.unshift({ x:P.x, y:P.y, face:P.face }); if (P.trail.length > 16) P.trail.pop(); } } else P.trail.length = 0;
   if (lvl('heart') >= 7 && Math.random() < dt * 3) particles.push({ x:P.x + rand(-22,22), y:P.y, vx:0, vy:-45, t:0.8, c:'#ff7ab0' });
   if (lvl('heart') >= 7) P.hp = Math.min(P.maxHp, P.hp + 5*dt);
@@ -2161,7 +2204,7 @@ function update(dt) {
     h.t -= dt;
     if (h.t <= 0) {
       h.done = true;
-      if (dist2(h, P) < (h.r + P.r)**2) hurtPlayer(h.dmg);
+      if (dist2(h, P) < (h.r + P.r)**2) hurtPlayer(h.dmg, h.el);
       particles.push({ x:h.x, y:h.y, ring:h.r, t:0.35, tmax:0.35, c:'#f66' });
       for (let i = 0; i < 6; i++) particles.push({ x:h.x, y:h.y, vx:rand(-160,160), vy:rand(-160,160), t:0.35, c:'#fa8' });
     }
@@ -2190,7 +2233,9 @@ function update(dt) {
       if (o) { b.life = 0; o.hp -= b.dmg; o.flash = 0.1; if (b.kind === 'ice') o.slowT = 2; particles.push({ x:o.x, y:o.y, vx:rand(-80,80), vy:rand(-80,80), t:0.25, c:'#f0abfc' }); }
       continue;
     }
-    if (dist2(b, P) < (b.r + P.r)**2) { b.life = 0; if (b.kind === 'ice' && P.inv <= 0) P.slowT = 2; hurtPlayer(b.dmg || 10); }
+    if (dist2(b, P) < (b.r + P.r)**2) { b.life = 0; if (P.inv <= 0) { if (b.kind === 'ice') P.slowT = 2 * (1 - elResist()); if (b.kind === 'venom') { P.psnT = 4; P.psnDps = b.dmg * 0.35; } }
+      const el = b.kind === 'venom' ? 'poison' : b.kind === 'fire' || b.kind === 'ice' ? b.kind : undefined;
+      hurtPlayer((b.dmg || 10) * (b.kind === 'venom' ? 0.6 : 1), el); }
   }
   ebullets = ebullets.filter(b => b.life > 0);
 
@@ -3222,6 +3267,12 @@ function shadow(x, y, w) {
 }
 
 function drawElemShot(b) {
+  if (b.kind === 'venom') {
+    ctx.fillStyle = '#4d7c0f'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#bef264'; ctx.beginPath(); ctx.arc(b.x - 2, b.y - 2, b.r*0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(132,204,22,.5)'; for (let i = 1; i < 4; i++) { const m = Math.hypot(b.vx, b.vy) || 1; ctx.beginPath(); ctx.arc(b.x - b.vx/m*i*9, b.y - b.vy/m*i*9 + Math.sin(time*14 + i)*3, 5 - i, 0, 7); ctx.fill(); }
+    return;
+  }
   if (b.kind === 'axe') {
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(time*14);
     ln(0, 15, 0, -10, '#6b4226', 5); ctx.fillStyle = '#e5e7eb'; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
@@ -3413,6 +3464,23 @@ Object.assign(ICONS, {
     ln(.84, -.4, .84, 1, '#6b4226', .13); ctx.shadowColor = '#f97316'; ctx.shadowBlur = 14; sh('#f97316', () => circ(.84, -.56, .22), .05); ctx.shadowBlur = 0; sh('#fde047', () => circ(.84, -.56, .1), .001);
     for (const x of [-.22, 0, .22]) sh('#e7e5e4', () => circ(x, .38 + Math.abs(x)*.2, .07), .03);
   },
+  venomtoad() {
+    for (const d of [-1, 1]) sh('#3f6212', () => ell(.66*d, .68, .34, .22, .4*d));
+    sh('#65a30d', () => ell(0, .25, .8, .66)); sh('#d9f99d', () => ell(0, .5, .48, .34), .05);
+    for (const d of [-1, 1]) { sh('#65a30d', () => circ(.4*d, -.42, .3)); sh('#fde047', () => circ(.4*d, -.46, .18), .04); sh('#111', () => ell(.4*d, -.46, .05, .13), .001); }
+    ln(-.5, .12, .5, .12, '#1a2e05', .09);
+    for (const [x, y, r] of [[-.56,.2,.13],[.6,.34,.11],[-.3,-.12,.08],[.22,-.14,.1]]) sh('#a855f7', () => circ(x, y, r), .04);
+  },
+  orestone() {                                      // 에너지 원석
+    ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = 14;
+    sh('#22d3ee', () => poly([[0,-1],[.52,-.35],[.3,.8],[-.3,.8],[-.52,-.35]]), .08); ctx.shadowBlur = 0;
+    sh('#a5f3fc', () => poly([[0,-1],[.12,-.3],[-.52,-.35]]), .03); sh('#0e7490', () => poly([[.12,-.3],[.52,-.35],[.3,.8]]), .03);
+    sh('#c084fc', () => poly([[-.75,.05],[-.42,.3],[-.5,.85],[-.86,.6]]), .06); sh('#fbbf24', () => poly([[.75,0],[.9,.55],[.54,.85],[.42,.3]]), .06);
+  },
+  elemShield() {
+    ['#f87171','#fbbf24','#4ade80','#38bdf8','#c084fc'].forEach((c, i) => sh(c, () => { ctx.moveTo(0, 0); ctx.arc(0, 0, .98, i*Math.PI*0.4 - 1.57, (i + 1)*Math.PI*0.4 - 1.57); ctx.closePath(); }, .05));
+    sh('#f8fafc', () => poly([[-.45,-.45],[.45,-.45],[.4,.15],[0,.6],[-.4,.15]]), .08); ctx.save(); ctx.scale(.36, .36); ICONS.orestone(); ctx.restore();
+  },
   healimp() { impIcon('#4d9f5b', () => { ln(0, .38, 0, .76, '#f0fdf4', .13); ln(-.19, .57, .19, .57, '#f0fdf4', .13); }); },
   buffimp() { impIcon('#c2362f', () => { sh('#fde047', () => poly([[0,.3],[.24,.58],[.08,.58],[.08,.82],[-.08,.82],[-.08,.58],[-.24,.58]]), .04); }); },
 });
@@ -3422,17 +3490,6 @@ function drawEvoFX() {
     ctx.shadowColor = '#7df'; ctx.shadowBlur = 10;
     P.trail.slice(0, 6).forEach((t, i) => { ctx.globalAlpha = 0.3 - i*0.045; icon(charIcon(), t.x, t.y, 38, t.face < 0); });
     ctx.globalAlpha = 1;
-    const tr = P.trail, last = tr[tr.length - 1];
-    if (last && Math.hypot(last.x - P.x, last.y - P.y) > 12) {   // 지나온 길에 번개 줄기 3가닥
-      const len = Math.hypot(P.x - last.x, P.y - last.y), nx = -(P.y - last.y) / len, ny = (P.x - last.x) / len;
-      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      for (const off of [-12, 0, 12]) {
-        const pts = [[P.x, P.y], ...tr.map((t, i) => { const j = off + (Math.random() - 0.5) * 18; return [t.x + nx * j, t.y + ny * j]; })];
-        ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
-        ctx.shadowColor = '#facc15'; ctx.shadowBlur = 14; ctx.strokeStyle = '#facc15'; ctx.lineWidth = off ? 4 : 7; ctx.stroke();
-        ctx.shadowBlur = 0; ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = off ? 1.5 : 3; ctx.stroke();
-      }
-    }
     ctx.globalAlpha = 1; ctx.shadowBlur = 0;
   }
   if (lvl('heart') >= 7) {                       // 불사의 심장: 분홍 오라 + 날개
@@ -3527,6 +3584,7 @@ function drawWorld() {
     ctx.globalAlpha = 1;
     if (ghostHidden(e)) continue;   // 투명한 유령은 표시(체력바·상태)도 숨김
     drawStatus(e);
+    if (e.immune) drawImmune(e);
     if (e.rage > 0) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.size*0.45, e.size*0.5, e.size*0.18, 0, 0, 7); ctx.stroke(); }
     if (e.support) { ctx.strokeStyle = e.support === 'heal' ? 'rgba(74,222,128,.35)' : 'rgba(239,68,68,.35)'; ctx.lineWidth = 2; ctx.setLineDash([5, 12]); ctx.beginPath(); ctx.arc(e.x, e.y, SUPPORT_R, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     if (e.carry) { const cy = e.y - e.size*0.75 - 4 + Math.sin(time*6)*3; ctx.fillStyle = 'rgba(255,230,120,.35)'; ctx.beginPath(); ctx.arc(e.x, cy, 16, 0, 7); ctx.fill(); icon(e.carry, e.x, cy, 22); }
@@ -3543,6 +3601,8 @@ function drawWorld() {
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(b.a)*BEAM_LEN, b.y + Math.sin(b.a)*BEAM_LEN); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  if (lvl('orestone') >= 7) drawElemShield();
+  if (P.psnT > 0) { ctx.fillStyle = '#84cc16'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(P.x + Math.sin(time*5 + i*2)*14, P.y - ((time*34 + i*9) % 30), 3.5, 0, 7); ctx.fill(); } }
   if (P.slowT > 0) { ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, 22, 0, 7); ctx.stroke(); }
   // 적 탄환
   for (const b of ebullets) {
@@ -3999,7 +4059,7 @@ const SKILL_STATS = {
   molotov:  l => [['던지는 개수', l >= 7 ? 3 : l >= 4 ? 2 : 1, '개'], ['불바다 반경', l >= 7 ? 210 : 70 + 12*l, ''], ['지속시간', l >= 7 ? 5 : 3, '초'], ['피해(0.3초마다)', l >= 7 ? 60 : 12 + 6*l, 'dmg'], ['쿨타임', l >= 7 ? 1.3 : 2.4 - 0.2*l, 'cd']],
   rocket:   l => [['발수', l >= 7 ? 7 : l, '발'], ['피해', l >= 7 ? 180 : 50 + 20*l, 'dmg'], ['폭발 반경', l >= 7 ? 140 : 70 + 10*l, ''], ['쿨타임', l >= 7 ? 1.6 : 2.8 - 0.2*l, 'cd']],
   drone:    l => [['드론 수', l >= 7 ? 6 : l, '기'], ['드론당 탄 수', l >= 7 ? 3 : 1 + Math.floor(l/2), '발'], ['피해', l >= 7 ? 40 : 9 + 3*l, 'dmg'], ['연사 간격', l >= 7 ? 0.2 : Math.max(0.2, 0.75 - 0.09*l), 'cd'], ['관통', l >= 7 ? 3 : 0, '회']],
-  boots:    l => l >= 7 ? [['이동속도', 220, '%'], ['접촉 피해(0.2초마다)', 20, 'dmg'], ['이동 중 피해 감소', 20, '%']] : [['이동속도', 100 + 12*l, '%']],
+  boots:    l => l >= 7 ? [['이동속도', 220, '%'], ['접촉 피해(0.2초마다)', 20, 'dmg'], ['불길 피해(0.3초마다)', 25, 'dmg'], ['이동 중 피해 감소', 20, '%']] : [['이동속도', 100 + 12*l, '%']],
   scroll:   l => l >= 7 ? [['경험치 획득', 300, '%'], ['보석 흡수 범위', '+320']] : [['경험치 획득', 100 + 20*l, '%']],
   heart:    l => [['최대 체력 증가', l >= 7 ? 800 : 100*l, ''], ['재생', l >= 7 ? 5 : 0, '/초'], ['부활', l >= 7 ? '1회' : '-']],
   clock:    l => l >= 7 ? [['쿨타임 감소', 55, '%'], ['모든 적 둔화', 20, '%'], ['시간 정지', '20초마다 2.5초']] : [['쿨타임 감소', 7*l, '%'], ['모든 적 둔화', 2*l, '%']],
@@ -4023,8 +4083,8 @@ const SKILL_STATS = {
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
                           : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
   frost:    l => [['오라 반경', l >= 7 ? 360 : 110 + 30*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 85 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음'], ...(l >= 7 ? [['얼음 낙하 피해', 160, 'dmg'], ['낙하 범위', 85, ''], ['낙하 둔화', 70, '%'], ['낙하 간격', 0.12, '초']] : [])],
-  poison:   l => l >= 7 ? [['독구름', 3, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 60, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 3, 'cd']]
-                          : [['방출 반경', 190 + 32*l, ''], ['중독 피해(초당)', 8 + 6*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
+  poison:   l => l >= 7 ? [['독구름', 3, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 120, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 3, 'cd']]
+                          : [['방출 반경', 190 + 32*l, ''], ['중독 피해(초당)', 16 + 10*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
   halluc:   l => [['범위(반경)', l >= 7 ? 650 : 270 + 50*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
   firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.0, 'cd']]
                           : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
@@ -4034,6 +4094,7 @@ const SKILL_STATS = {
   holysword:l => l >= 7 ? [['검 길이', 360, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
                           : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
   parasite: l => { const sp = paraSpec(l); return [['베기 피해', sp.dmg, 'dmg'], ['감지 범위', sp.range, ''], ['공격 간격', sp.cd, 'cd'], ['자동 사냥', l === 7 ? '10초 (쿨타임 20초)' : '없음'], ['연속 베기', l === 7 ? '14연격' : '없음'], ['체력 감소', l >= 8 ? 0 : 25 * l, '']]; },
+  orestone: l => [['원소 공격 피해', l >= 7 ? 500 : 100 + 10*l, '%'], ['내 원소 면역', l >= 7 ? 90 : 10*l, '%'], ['적 면역 제거', l >= 7 ? '반경 320 안의 적' : '없음'], ['적용', '파이어볼·불꽃화살·빙결 오라·전자기장·독가스']],
   dmgup:    l => [['모든 공격력 증가', 5*l, '%']],
 };
 const fmtN = v => String(Math.round(v * 100) / 100);
@@ -4118,8 +4179,16 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.15.0';
+const VERSION = '2.16.0';
 const CHANGELOG = [
+  { v:'2.16.0', date:'2026-12-16', items:[
+    '새 스킬 "에너지 원석" (MAX: 원소방패)',
+    '붉은 고원 새 적: 독두꺼비 (중독)',
+    '7분부터 원소 면역 술사·독두꺼비 출현 (해당 원소 피해 50% 감소)',
+    '독가스·독구름 중독 피해 증가',
+    '질풍 신발: 번개 줄기 대신 지나간 자리에 불길',
+    '중력탄·블랙홀은 적이 있을 때만 발동',
+  ] },
   { v:'2.15.0', date:'2026-12-16', items:[
     '음파: 레벨에 따른 범위 증가 폭 확대',
     '기절 음파: 노란색, 1초 기절, 머리 위 기절 표시',
@@ -4480,16 +4549,17 @@ const ENEMY_DEX2 = [
   { k:'lizard',     name:'불씨 도마뱀', from:'30초~',       desc:'빠르게 달려드는 작은 적.' },
   { k:'scorpion',   name:'바위 전갈',   from:'1분~',        desc:'작고 약하지만 수가 많습니다.' },
   { k:'ogre',       name:'오거',        from:'시작부터 (주기적 출현)', desc:'붉은 경로를 예고한 뒤 돌진합니다. 돌진 중 피해 1.4배.' },
-  { k:'pyromancer', name:'화염술사',    from:'1분~',        desc:'멀리서 불덩이를 쏩니다.' },
+  { k:'pyromancer', name:'화염술사',    from:'1분~',        desc:'멀리서 불덩이를 쏩니다. 7분부터 불 면역 개체가 나옵니다.' },
   { k:'redorc',     name:'붉은 오크',   from:'1분 30초~',   desc:'단단한 전사.' },
   { k:'demonling',  name:'꼬마 악마',   from:'1분 30초~ (45초마다 무리)', desc:'추장 곁에서 떼를 지어 다닙니다. 되살아난 악마는 보석을 주지 않습니다.' },
   { k:'demonchief', name:'악마 추장',   from:'1분 30초~ (5분~ 2명)', desc:'불덩이를 쏘고 8초마다 쓰러진 꼬마 악마를 4마리까지 되살립니다. 먼저 잡으세요.' },
+  { k:'venomtoad',  name:'독두꺼비',    from:'1분 40초~',   desc:'독 덩어리를 뱉습니다. 맞으면 4초 동안 중독됩니다. 7분부터 독 면역 개체가 나옵니다.' },
   { k:'healimp',    name:'치유 임프',   from:'1분 40초~',   desc:'3초마다 주변 적의 체력을 15% 회복시킵니다. 먼저 잡으세요.' },
-  { k:'cryomancer', name:'빙결술사',    from:'2분~',        desc:'얼음 조각을 쏩니다. 맞으면 2초 동안 40% 느려집니다.' },
+  { k:'cryomancer', name:'빙결술사',    from:'2분~',        desc:'얼음 조각을 쏩니다. 맞으면 2초 동안 40% 느려집니다. 7분부터 얼음 면역 개체가 나옵니다.' },
   { k:'hellhound',  name:'화염 사냥개', from:'2분 30초~',   desc:'매우 빠르고 공격이 아픕니다.' },
   { k:'phantom',    name:'유령',        from:'2분 30초~',   desc:'투명해졌다가 다시 나타나며 다가옵니다. 투명할 때 더 빠릅니다 (공격은 맞습니다).' },
   { k:'buffimp',    name:'광분 임프',   from:'2분 40초~',   desc:'주변 적의 이동속도를 35%, 접촉 피해를 30% 올립니다.' },
-  { k:'stormcaller',name:'전격술사',    from:'3분 10초~',   desc:'노란 선으로 예고한 뒤 번개줄기를 내리칩니다.' },
+  { k:'stormcaller',name:'전격술사',    from:'3분 10초~',   desc:'노란 선으로 예고한 뒤 번개줄기를 내리칩니다. 7분부터 번개 면역 개체가 나옵니다.' },
   { k:'twinogre',   name:'쌍두 오거',   from:'4분 10초~ (8분 20초~ 2마리씩)', desc:'머리가 둘인 거구. 돌진합니다.' },
   { k:'wraith',     name:'화염 악령',   from:'4분 40초~',   desc:'엄청 빠르고 피해가 큽니다.' },
   { k:'ogrelord',   name:'오거 족장',   from:'6분 40초~',   desc:'체력이 매우 높은 오거 우두머리. 돌진합니다.' },
@@ -4645,7 +4715,7 @@ function selectMap(m) {
 }
 const MAPS = [
   { id:1, name:'초원',      desc:'첫 번째 맵', c1:'#8ad45a', c2:'#80cc52', skills:'쿠나이, 수리검, 방어막 등' },
-  { id:2, name:'붉은 고원',  desc:'어둡고 붉은 회색 고원', c1:'#4d3d40', c2:'#47383b', skills:'음파, 골렘, 기생검 등 14종' },
+  { id:2, name:'붉은 고원',  desc:'어둡고 붉은 회색 고원', c1:'#4d3d40', c2:'#47383b', skills:'음파, 골렘, 기생검 등 15종' },
 ];
 function drawMaps() {
   ctx.fillStyle = '#16202c'; ctx.fillRect(0, 0, W, H);
