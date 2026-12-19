@@ -1690,7 +1690,7 @@ function explode(x, y, r, dmg, col = '#fa4', el) {
 function updateDrills(dt) {
   const lv = lvl('drill');
   if (!lv) { drillList = []; return; }
-  const evo = lv >= 7, n = evo ? 6 : lv, r = evo ? 34 : 14 + lv*1.5, dmg = evo ? 60 : 12 + lv*5, sp = evo ? 400 : 360;
+  const evo = lv >= 7, n = evo ? 6 : lv, r = evo ? 56 : 20 + lv*3, dmg = evo ? 60 : 12 + lv*5, sp = evo ? 640 : 480;
   while (drillList.length < n) { const a = rand(0, 7); drillList.push({ x:P.x, y:P.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, hit:new Map() }); }
   while (drillList.length > n) drillList.pop();
   const L = cam.x - W/2, Rr = cam.x + W/2, T = cam.y - H/2, B = cam.y + H/2;
@@ -1703,7 +1703,7 @@ function updateDrills(dt) {
     if (p.y < T + r) { p.y = T + r; p.vy = Math.abs(p.vy); bounced = true; } if (p.y > B - r) { p.y = B - r; p.vy = -Math.abs(p.vy); bounced = true; }
     if (bounced) {
       for (let i = 0; i < 6; i++) particles.push({ x:p.x, y:p.y, vx:rand(-150,150), vy:rand(-150,150), t:0.3, c:'#ffd54a' });
-      if (evo) explode(p.x, p.y, 100, 80, '#fb923c');
+      if (evo) explode(p.x, p.y, 130, 80, '#fb923c');
     }
     particles.push({ x:p.x, y:p.y, vx:0, vy:0, t:0.2, c:evo ? '#fb923c' : '#aaa' });
     for (const e of enemies) {
@@ -4067,7 +4067,7 @@ const SKILL_STATS = {
   summoner: l => [['정령 수', l >= 7 ? '6 + 골렘' : l, l >= 7 ? '' : '기'], ['정령 피해(기본)', l >= 7 ? 45 : 14 + 6*l, 'dmg'], ['이동속도', l >= 7 ? 230 : 150 + 10*l, ''], ['정령별 능력', '아래 정령별 정보 참고']],
   laser:    l => [['빔 수', l >= 7 ? 4 : l >= 4 ? 2 : 1, '줄기'], ['피해(0.12초마다)', l >= 7 ? 70 : 22 + 9*l, 'dmg'], ['굵기', l >= 7 ? 44 : 12 + 3*l, ''], ['지속', l >= 7 ? 2.8 : 0.5, '초'], ['쿨타임', l >= 7 ? 5 : 3.4 - 0.22*l, 'cd']],
   brick:    l => [['개수', l >= 7 ? 4 : 1 + Math.ceil(l/2), '개'], ['피해', l >= 7 ? 220 : 35 + 14*l, 'dmg'], ['폭발 반경', l >= 7 ? 115 : 40 + 5*l, ''], ['쿨타임', l >= 7 ? 2 : 2.8 - 0.22*l, 'cd']],
-  drill:    l => [['드릴 수', l >= 7 ? 6 : l, '개'], ['피해(0.25초마다)', l >= 7 ? 60 : 12 + 5*l, 'dmg'], ['크기', l >= 7 ? 34 : 14 + 1.5*l, ''], ['충격파', l >= 7 ? '튕길 때 폭발' : '-']],
+  drill:    l => [['드릴 수', l >= 7 ? 6 : l, '개'], ['피해(0.25초마다)', l >= 7 ? 60 : 12 + 5*l, 'dmg'], ['크기', l >= 7 ? 56 : 20 + 3*l, ''], ['이동속도', l >= 7 ? 640 : 480, ''], ['충격파', l >= 7 ? '튕길 때 폭발' : '-']],
   soccer:   l => [['공 수', l >= 7 ? 6 : l, '개'], ['피해', l >= 7 ? 90 : 15 + 6*l, 'dmg'], ['튕김 횟수', l >= 7 ? 15 : 3 + l, '회'], ['크기', l >= 7 ? 34 : 11 + 2.5*l, ''], ['쿨타임', l >= 7 ? 2.2 : 2.6 - 0.18*l, 'cd']],
   magnet:   l => l >= 7 ? [['보석 흡수 범위 증가', 400, '%'], ['자석 경험치 보너스', 100, '%'], ['드롭 중 자석 비율', 90, '%'], ['고기/자석 드롭 간격', 35, '%']]
                           : [['보석 흡수 범위 증가', 25*l, '%'], ['자석 경험치 보너스', Math.min(100, 15*l), '%'], ['드롭 중 자석 비율', 35 + 8*l, '%'], ['고기/자석 드롭 간격', 100 - 10*l, '%']],
@@ -4179,8 +4179,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.16.1';
+const VERSION = '2.17.0';
 const CHANGELOG = [
+  { v:'2.17.0', date:'2026-12-19', items:[
+    '드릴샷: 크기·이동속도 증가, 메가 드릴 속도·충격파 범위 증가',
+  ] },
   { v:'2.16.1', date:'2026-12-16', items:[
     '에너지 원석 설명창의 글자 겹침 수정',
   ] },
