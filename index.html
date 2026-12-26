@@ -1050,12 +1050,12 @@ function updateGolems(dt) {
     P.golemN = (P.golemN || 0) + 1;   // 황금각으로 담당 방향을 나눠 사방으로 퍼짐
     const a = P.golemN * 2.4, g = { ang:a, x:P.x + Math.cos(a)*80, y:P.y + Math.sin(a)*80, r:15 + 2*lv, hp:150 + 90*lv, maxHp:150 + 90*lv, atk:0.3, face:1 };
     M2.golems.push(g); ring(g.x, g.y, g.r*2, '#a16207');
-    P.cd.golem = (10 - 0.8*lv) * cdMul();
+    P.cd.golem = (10 - 0.8*lv) / 2 * cdMul();
   }
   for (const g of M2.golems) {
     const near = enemies.filter(e => e.hp > 0 && dist2(P, e) < 720*720);
     let t = null;
-    if (g.evo) t = nearest(g, near, 900);
+    if (g.evo) t = nearest(P, near, 900);   // 대지 골렘: 플레이어에게 가장 가까운 적부터
     else for (const w of [0.8, 1.5]) {       // 담당 방향의 적 우선
       t = nearest(g, near.filter(e => Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), g.ang)) < w), 1000);
       if (t) break;
@@ -4139,7 +4139,7 @@ const SKILL_STATS = {
   fireball: l => l >= 7 ? [['개수', 6, '개'], ['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.2, 'cd']]
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 90 + 19*l, ''], ['쿨타임', 1.2 - 0.11*l, 'cd']],
   golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 540, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
-                          : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 42 + 27*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
+                          : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 42 + 27*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', (10 - 0.8*l) / 2, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 210 : 42 + 21*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '가까운 적(260 이내)' : '없음']],
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', (l >= 7 ? 3 : 3.2 - 0.25*l) / 3, 'cd']],
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 165, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
@@ -4245,8 +4245,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.20.1';
+const VERSION = '2.20.2';
 const CHANGELOG = [
+  { v:'2.20.2', date:'2026-12-26', items:[
+    '흙골렘 소환 간격 절반으로 감소',
+    '대지 골렘은 플레이어 주위의 적부터 공격',
+  ] },
   { v:'2.20.1', date:'2026-12-26', items:[
     '흙골렘·대지 골렘, 장풍·토네이도 피해 3배',
   ] },
