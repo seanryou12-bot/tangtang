@@ -1067,7 +1067,7 @@ function updateGolems(dt) {
     const reach = g.evo ? 170 : g.r + 26;
     if (g.atk <= 0 && enemies.some(e => dist2(g, e) < (reach + e.r)**2)) {
       g.atk = g.evo ? 1.1 : 0.8;
-      explode(g.x, g.y, g.evo ? 230 : g.r + 42, g.evo ? 180 : 14 + 9*lv, '#ca8a04');
+      explode(g.x, g.y, g.evo ? 230 : g.r + 42, g.evo ? 540 : 42 + 27*lv, '#ca8a04');
       if (g.evo) ring(g.x, g.y, 150, '#fde68a');
     }
     if (!g.evo) for (const e of enemies) if (!(e.hal > 0) && !(e.stun > 0) && dist2(g, e) < (g.r + e.r + 4)**2) g.hp -= e.dmg * dt * 1.4;
@@ -1130,7 +1130,7 @@ function firePalm() {
   const lv = lvl('palm'), n = 1 + Math.floor(lv / 2), base = Math.atan2(c[0].y - P.y, c[0].x - P.x);
   for (let i = 0; i < n; i++) {
     const a = base + (i - (n - 1)/2) * 0.42;
-    projs.push({ kind:'palm', x:P.x, y:P.y, vx:Math.cos(a)*760, vy:Math.sin(a)*760, a, r:24 + 5*lv, dmg:20 + 10*lv, kb:520 + 80*lv, life:0.52, hit:new Set() });
+    projs.push({ kind:'palm', x:P.x, y:P.y, vx:Math.cos(a)*760, vy:Math.sin(a)*760, a, r:24 + 5*lv, dmg:60 + 30*lv, kb:520 + 80*lv, life:0.52, hit:new Set() });
   }
   return true;
 }
@@ -1143,7 +1143,7 @@ function updateTornado(dt) {
     if (!o.tg || o.tg.hp <= 0 || dist2(o, o.tg) < 40*40) { const c = enemies.filter(e => e.hp > 0 && dist2(P, e) < 480*480); o.tg = c.length ? c[Math.floor(Math.random()*c.length)] : null; }
     const tx = o.tg ? o.tg.x : P.x, ty = o.tg ? o.tg.y : P.y, d = Math.hypot(tx - o.x, ty - o.y) || 1;
     o.x += (tx - o.x)/d*380*dt; o.y += (ty - o.y)/d*380*dt;
-    if (o.tick <= 0) { o.tick = 0.25; for (const e of enemies) { const dx = e.x - o.x, dy = e.y - o.y, dd = Math.hypot(dx, dy) || 1; if (dd < o.r + e.r) damageEnemy(e, 55, (dx - dy)/dd*240, (dy + dx)/dd*240); } }
+    if (o.tick <= 0) { o.tick = 0.25; for (const e of enemies) { const dx = e.x - o.x, dy = e.y - o.y, dd = Math.hypot(dx, dy) || 1; if (dd < o.r + e.r) damageEnemy(e, 165, (dx - dy)/dd*240, (dy + dx)/dd*240); } }
   }
   M2.tors = M2.tors.filter(o => o.t > 0);
 }
@@ -4138,12 +4138,12 @@ const SKILL_STATS = {
   sonic:    l => [['피해', l >= 7 ? 110 : 16 + 9*l, 'dmg'], ['발생 간격', l >= 7 ? 1.2 : 2.4 - 0.18*l, 'cd'], ['범위(반경)', l >= 7 ? 520 : 170 + 40*l, ''], ['밀어내기', l >= 7 ? 800 : 350 + 60*l, ''], ['기절', l >= 7 ? '1초 (보스 0.25초)' : '없음']],
   fireball: l => l >= 7 ? [['개수', 6, '개'], ['충돌 피해', 220, 'dmg'], ['착지 폭발', 160, 'dmg'], ['불길 피해(0.3초마다)', 35, 'dmg'], ['쿨타임', 2.2, 'cd']]
                           : [['폭발 피해', 35 + 18*l, 'dmg'], ['폭발 반경', 90 + 19*l, ''], ['쿨타임', 1.2 - 0.11*l, 'cd']],
-  golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 180, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
-                          : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 14 + 9*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
+  golem:    l => l >= 7 ? [['골렘', '대지 골렘(영구)'], ['강타 피해', 540, 'dmg'], ['강타 반경', 230, ''], ['공격 간격', 1.1, '초']]
+                          : [['최대 동시 골렘', golemCap(l), '기'], ['체력', 150 + 90*l, ''], ['피해', 42 + 27*l, 'dmg'], ['크기', 15 + 2*l, ''], ['소환 간격', 10 - 0.8*l, 'cd']],
   emfield:  l => [['번개 줄기', l >= 7 ? 8 : 6, '개'], ['피해', l >= 7 ? 210 : 42 + 21*l, 'dmg'], ['길이', l >= 7 ? 340 : 130 + 28*l, ''], ['굵기', l >= 7 ? 30 : 7 + 3*l, ''], ['경직', 0.3, '초'], ['연쇄', l >= 7 ? '가까운 적(260 이내)' : '없음']],
   railgun:  l => [['레이저', l >= 7 ? 8 : 1, '줄기'], ['피해', l >= 7 ? 240 : 40 + 22*l, 'dmg'], ['굵기', l >= 7 ? 70 : 12 + 5*l, ''], ['쿨타임', (l >= 7 ? 3 : 3.2 - 0.25*l) / 3, 'cd']],
-  palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
-                          : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
+  palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 165, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
+                          : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 60 + 30*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
   frost:    l => [['오라 반경', l >= 7 ? 360 : 110 + 30*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 85 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음'], ...(l >= 7 ? [['얼음 낙하 피해', 160, 'dmg'], ['낙하 범위', 85, ''], ['낙하 둔화', 70, '%'], ['낙하 간격', 0.12, '초']] : [])],
   poison:   l => l >= 7 ? [['독구름', 3, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 120, 'dmg'], ['구름 안 독 피해', '2배'], ['중독 지속', 5, '초'], ['생성 간격', 3, 'cd']]
                           : [['방출 반경', 250 + 45*l, ''], ['중독 피해(초당)', 16 + 10*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
@@ -4245,8 +4245,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.20.0';
+const VERSION = '2.20.1';
 const CHANGELOG = [
+  { v:'2.20.1', date:'2026-12-26', items:[
+    '흙골렘·대지 골렘, 장풍·토네이도 피해 3배',
+  ] },
   { v:'2.20.0', date:'2026-12-26', items:[
     '용암 드레이크: 화염 분사, 발톱 할퀴기 추가',
     '대마법사: 하늘에서 돌 소환, 약화 오라(플레이어 공격력 -40%) 추가',
