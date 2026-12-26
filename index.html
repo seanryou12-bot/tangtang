@@ -381,7 +381,7 @@ const UPGRADES = {
   frost:    { name:'빙결 오라', map:2, icon:'frost', desc: l => l===0 ? '오라 안의 적이 점점 느려지고 3초 머물면 얼어붙는다' : '크기·피해·둔화율 증가',
               evo:{ name:'블리자드',      icon:'frostEvo', desc:'빙결 오라와 얼음폭풍에 더해, 하늘에서 얼음 덩어리가 떨어져 큰 피해와 70% 둔화를 준다' } },
   poison:   { name:'독가스',   map:2, icon:'poison', desc: l => l===0 ? '주기적으로 독가스를 뿜어 적을 중독시킨다' : '범위·중독 피해·지속시간 증가',
-              evo:{ name:'독구름',        icon:'poisonEvo', desc:'거대한 독구름이 적을 지나다니며 중독시킨다' } },
+              evo:{ name:'독구름',        icon:'poisonEvo', desc:'거대한 독구름이 적을 지나다니며 중독시킨다. 구름 안에서는 독 피해가 2배' } },
   halluc:   { name:'환각음파', map:2, icon:'halluc', desc: l => l===0 ? '음파에 닿은 적은 환각에 빠져 서로 공격한다' : '범위·환각 공격력·지속시간·쿨타임 향상',
               evo:{ name:'마인드 위시',   icon:'hallucEvo', desc:'환각 상태의 적이 환각에 걸리지 않은 적을 공격한다' } },
   firearrow:{ name:'불꽃화살', map:2, icon:'firearrow', desc: l => l===0 ? '불화살을 쏘고 착탄 지점에 불길을 남긴다' : '화살 수·불길 범위·피해·쿨타임 향상',
@@ -1136,7 +1136,7 @@ function emitPoison() {
     for (let i = 0; i < 3; i++) { const a = rand(0, 6.28); M2.clouds.push({ x:P.x + Math.cos(a)*100, y:P.y + Math.sin(a)*100, r:250, t:7, vx:0, vy:0 }); }
     return true;
   }
-  const R = 190 + 32*lv; if (!nearest(P, enemies, R + 60)) return false;
+  const R = 250 + 45*lv; if (!nearest(P, enemies, R + 60)) return false;
   for (const e of enemies) if (dist2(P, e) < (R + e.r)**2) poisonEnemy(e, 16 + 10*lv, 3 + 0.5*lv);
   M2.clouds.push({ x:P.x, y:P.y, r:R, t:0.9, burst:true });
   return true;
@@ -1146,13 +1146,13 @@ function updateClouds(dt) {
     c.t -= dt; if (c.burst) continue;
     const n = nearest(c, enemies, 700);
     if (n) { const d = Math.hypot(n.x - c.x, n.y - c.y) || 1; c.x += (n.x - c.x)/d*75*dt; c.y += (n.y - c.y)/d*75*dt; }
-    for (const e of enemies) if (dist2(c, e) < (c.r + e.r)**2) poisonEnemy(e, 120, 5);
+    for (const e of enemies) if (dist2(c, e) < (c.r + e.r)**2) { poisonEnemy(e, 120, 5); e.cloudT = 0.3; }   // 구름 안: 독 피해 2배
   }
   M2.clouds = M2.clouds.filter(c => c.t > 0);
 }
 // 9. 환각음파: 환각에 빠진 적끼리 서로 공격. MAX 마인드 위시: 환각 적이 정상 적을 공격
 function emitHalluc() {
-  const lv = lvl('halluc'), evo = lv >= 7, R = evo ? 650 : 270 + 50*lv;
+  const lv = lvl('halluc'), evo = lv >= 7, R = evo ? 850 : 340 + 65*lv;
   const list = enemies.filter(e => !e.boss && dist2(P, e) < (R + e.r)**2); if (!list.length) return false;
   for (const e of list) {
     if (evo && Math.random() < 0.5) continue;   // 마인드 위시: 공격 대상(정상 적)이 남도록 절반만
@@ -1273,7 +1273,7 @@ function updateSwords(dt) {
     if (P.sHits.size > 600) P.sHits.clear();
   }
 }
-const SANDAL_LEN = 360;
+const SANDAL_LEN = 540;
 function drawParasiteBlade() {              // 중심 기준, +x 가 칼끝
   ctx.lineJoin = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = OUT;
   ctx.shadowColor = '#e11d48'; ctx.shadowBlur = 14; ctx.fillStyle = '#3f0d16';
@@ -1422,12 +1422,13 @@ function updateStatus(dt) {
   for (const e of enemies) {
     if (e.stun > 0) e.stun -= dt;
     if (e.daze > 0) e.daze -= dt;
+    if (e.cloudT > 0) e.cloudT -= dt;
     if (e.ice > 0) e.ice -= dt;
     if (e.chill > 0) e.chill = Math.max(0, e.chill - dt * 0.8);
     if (e.slowT > 0) { e.slowT -= dt; e.chill = Math.max(e.chill || 0, e.boss ? 0.3 : 0.7); }   // 얼음 파편: 70% 둔화 (보스 30%)
     if (e.psn > 0) {
       e.psn -= dt; e.ptick = (e.ptick || 0) - dt;
-      if (e.ptick <= 0) { e.ptick = 0.5; dot(e, e.pdps * 0.5, 'poison'); }
+      if (e.ptick <= 0) { e.ptick = 0.5; dot(e, e.pdps * 0.5 * (e.cloudT > 0 ? 2 : 1), 'poison'); }
       if (e.psn <= 0) e.pdps = 0;
     }
     if (e.hal > 0) {
@@ -4083,15 +4084,15 @@ const SKILL_STATS = {
   palm:     l => l >= 7 ? [['토네이도 피해(0.25초)', 55, 'dmg'], ['반경', 95, ''], ['지속', 7, '초'], ['재생성 간격', 9, '초']]
                           : [['장풍 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['범위', 24 + 5*l, ''], ['밀어내기', 520 + 80*l, ''], ['쿨타임', 1.7 - 0.09*l, 'cd']],
   frost:    l => [['오라 반경', l >= 7 ? 360 : 110 + 30*l, ''], ['피해(0.5초마다)', l >= 7 ? 40 : 4 + 3*l, 'dmg'], ['최대 둔화', l >= 7 ? 85 : 30 + 6*l, '%'], ['빙결', '3초 체류 시'], ['얼음폭풍', l >= 7 ? '화면 전체 피해 25, 둔화 35%' : '없음'], ...(l >= 7 ? [['얼음 낙하 피해', 160, 'dmg'], ['낙하 범위', 85, ''], ['낙하 둔화', 70, '%'], ['낙하 간격', 0.12, '초']] : [])],
-  poison:   l => l >= 7 ? [['독구름', 3, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 120, 'dmg'], ['중독 지속', 5, '초'], ['생성 간격', 3, 'cd']]
-                          : [['방출 반경', 190 + 32*l, ''], ['중독 피해(초당)', 16 + 10*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
-  halluc:   l => [['범위(반경)', l >= 7 ? 650 : 270 + 50*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
+  poison:   l => l >= 7 ? [['독구름', 3, '개'], ['구름 반경', 250, ''], ['중독 피해(초당)', 120, 'dmg'], ['구름 안 독 피해', '2배'], ['중독 지속', 5, '초'], ['생성 간격', 3, 'cd']]
+                          : [['방출 반경', 250 + 45*l, ''], ['중독 피해(초당)', 16 + 10*l, 'dmg'], ['중독 지속', 3 + 0.5*l, '초'], ['방출 간격', 4 - 0.3*l, 'cd']],
+  halluc:   l => [['범위(반경)', l >= 7 ? 850 : 340 + 65*l, ''], ['환각 지속', l >= 7 ? 8 : 5 + 0.5*(l - 1), '초'], ['환각 공격력', l >= 7 ? 200 : 100 + 15*(l - 1), '%'], ['쿨타임', l >= 7 ? 7 : 9.5 - 0.6*l, 'cd'], ['공격 대상', l >= 7 ? '정상 적' : '환각 적끼리']],
   firearrow:l => l >= 7 ? [['운석', 12, '개'], ['폭발 피해', 150, 'dmg'], ['폭발 반경', 105, ''], ['불길 피해(0.3초)', 30, 'dmg'], ['쿨타임', 2.0, 'cd']]
                           : [['화살 수', 1 + Math.floor(l / 2), '개'], ['피해', 20 + 10*l, 'dmg'], ['불길 반경', 34 + 7*l, ''], ['불길 피해(0.3초)', 6 + 4*l, 'dmg'], ['쿨타임', 1.5 - 0.1*l, 'cd']],
   curse:    l => [['지속 피해(매초)', l >= 7 ? 30 : 2 + 2*l, 'dmg'], ['즉사 확률(매초)', curseChance(l) * 100, '%'], ['처형', l >= 7 ? '체력 20% 이하 즉사' : '없음'], ['대상', '모든 적(보스는 즉사 면역)']],
   gravity:  l => l >= 7 ? [['블랙홀', 6, '곳'], ['피해(0.25초)', 35, 'dmg'], ['중심 최대 배율', 3, '배'], ['반경', 260, '']]
                           : [['중력탄 수', 1 + Math.floor(l / 3), '개'], ['피해(0.25초)', 4 + 3*l, 'dmg'], ['중력 반경', 130 + 18*l, ''], ['중심 최대 배율', 3, '배'], ['쿨타임', 3.6 - 0.35*l, 'cd']],
-  holysword:l => l >= 7 ? [['검 길이', 360, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
+  holysword:l => l >= 7 ? [['검 길이', 540, ''], ['베기 피해', 170, 'dmg'], ['타격당 회복', 3, ''], ['재타격 간격', 0.3, '초']]
                           : [['낙하 피해', swordSpec(l).dmg, 'dmg'], ['범위(반경)', swordSpec(l).r, ''], ['적 1명당 회복', swordSpec(l).heal, ''], ['크기', 100 * swordSpec(l).size, '%'], ['쿨타임', 5.2 - 0.45*l, 'cd']],
   parasite: l => { const sp = paraSpec(l); return [['베기 피해', sp.dmg, 'dmg'], ['감지 범위', sp.range, ''], ['공격 간격', sp.cd, 'cd'], ['자동 사냥', l === 7 ? '10초 (쿨타임 20초)' : '없음'], ['연속 베기', l === 7 ? '14연격' : '없음'], ['체력 감소', l >= 8 ? 0 : 25 * l, '']]; },
   orestone: l => [['원소 공격 피해', l >= 7 ? 500 : 100 + 10*l, '%'], ['내 원소 면역', l >= 7 ? 90 : 10*l, '%'], ['적 면역 제거', l >= 7 ? '반경 320 안의 적' : '없음']],
@@ -4179,8 +4180,12 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.17.0';
+const VERSION = '2.17.1';
 const CHANGELOG = [
+  { v:'2.17.1', date:'2026-12-26', items:[
+    '산달폰 길이 증가, 독가스·환각음파 범위 확대',
+    '독구름 안에서는 독 피해 2배',
+  ] },
   { v:'2.17.0', date:'2026-12-19', items:[
     '드릴샷: 크기·이동속도 증가, 메가 드릴 속도·충격파 범위 증가',
   ] },
