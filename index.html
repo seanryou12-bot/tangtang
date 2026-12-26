@@ -29,9 +29,11 @@ addEventListener('resize', resize); resize();
 
 // ---------- 입력 ----------
 const keys = {};
+let PV = null;   // 도감 스킬 미리보기 (null이면 꺼짐)
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
+  if (PV) { if (k === 'escape' || k === 'backspace') closePreview(); if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault(); return; }
   if (!e.repeat && (e.code === 'KeyF' || k === 'f') && state === 'play') toggleSpeed();   // F: 5배속
   if (!e.repeat && (k === 'arrowleft' || k === 'arrowright') && keys['arrowleft'] && keys['arrowright']) toggleHunt();   // ←→ 동시: 기생자 자동 사냥
   if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
@@ -74,6 +76,7 @@ cv.addEventListener('mousemove', e => { mouse.x = e.clientX / SCALE; mouse.y = e
 cv.addEventListener('click', e => {
   if (Date.now() < noClickUntil) return;   // 드래그(스크롤) 직후의 클릭은 무시
   const ex = e.clientX / SCALE, ey = e.clientY / SCALE;
+  if (PV) { for (const b of btns) if (ex >= b.x && ex <= b.x + b.w && ey >= b.y && ey <= b.y + b.h) { b.fn(); break; } return; }
   if (state === 'levelup') {
     let hitCard = false;
     cardRects.forEach((r,i) => { if (!hitCard && ex>=r.x && ex<=r.x+r.w && ey>=r.y && ey<=r.y+r.h) { hitCard = true; pick(i); } });
@@ -112,6 +115,7 @@ const SCROLLERS = {
 cv.addEventListener('touchstart', e => {
   const t = e.changedTouches[0], x = t.clientX / SCALE, y = t.clientY / SCALE;
   mouse.x = x; mouse.y = y;
+  if (PV) return;
   if (state === 'play' && inRect(speedRect, x, y)) { speedTouchAt = Date.now(); toggleSpeed(); return; }
   if (state === 'play' && inRect(huntRect, x, y)) { huntTouchAt = Date.now(); toggleHunt(); return; }
   if (MODE === 'mobile' && state === 'play' && !touchStick) touchStick = { id:t.identifier, sx:x, sy:y, x, y };
@@ -222,6 +226,7 @@ function loadSave() {
   try { const k = localStorage.getItem(SESSION_KEY), a = readAccounts(); if (k && a[k]) { ACCOUNT = k; SAVE = normSave(a[k].save); } } catch (e) {}
 }
 function persist() {
+  if (PV) return;                                         // 미리보기 중에는 저장하지 않음
   try {
     if (SES) { SES.save = SAVE; SES.dirty = true; saveSeq++; writeSes(); scheduleSync(); return; }
     if (ACCOUNT) { const a = readAccounts(); if (a[ACCOUNT]) { a[ACCOUNT].save = SAVE; writeAccounts(a); return; } }
@@ -2113,6 +2118,7 @@ function update(dt) {
   let dx = (keys['d']||keys['arrowright']?1:0) - (keys['a']||keys['arrowleft']?1:0);
   let dy = (keys['s']||keys['arrowdown']?1:0) - (keys['w']||keys['arrowup']?1:0);
   if (touchStick) { const vx = touchStick.x - touchStick.sx, vy = touchStick.y - touchStick.sy, d = Math.hypot(vx, vy); if (d > 8) { dx = vx / d; dy = vy / d; } }
+  if (PV) { dx = PV.mx; dy = PV.my; }                    // 미리보기: 정해진 움직임만
   const m = Math.hypot(dx, dy);
   P.moving = m > 0;
   if (m) { dx /= m; dy /= m; const sv = speedOf() * (P.slowT > 0 ? 0.6 : 1); P.x += dx*sv*dt; P.y += dy*sv*dt; if (dx) P.face = dx > 0 ? 1 : -1; }
@@ -4136,6 +4142,10 @@ function drawInfo() {
   icon(beast ? 'devourer' : evo ? u.evo.icon : u.icon, x + 54, y + 56, 52);
   text(beast ? '잔혹한 포식자' : evo ? u.evo.name : u.name, x + 106, y + 48, 24, evo ? '#ffd54a' : '#fff', 'left');
   text(codex ? '스킬 도감' : evo ? 'MAX (진화)' : u.evo ? 'Lv ' + lv + ' / ' + MAXLV : 'Lv ' + lv, x + 106, y + 74, 15, '#ffd54a', 'left');
+  if (codex) {
+    if (PV_SKIP.includes(k)) text('미리보기 없음 (보조 효과)', x + cw - 22, y + 62, 13, '#8fa3b8', 'right');
+    else button('▶ 미리보기', x + cw - 150, y + 36, 128, 38, () => openPreview(k, Math.max(1, Math.min(7, infoSel))), '#2e9d6a');
+  }
   let yy = y + 112;
   // 현재 능력치 (공격력/쿨타임 보정 반영)
   if (!codex) {
@@ -4180,8 +4190,11 @@ function drawInfo() {
   }
   text('바깥을 클릭하거나 Esc로 닫기', W/2, y + ch - 14, 13, '#aab', 'center');
 }
-const VERSION = '2.18.0';
+const VERSION = '2.19.0';
 const CHANGELOG = [
+  { v:'2.19.0', date:'2026-12-26', items:[
+    '스킬 도감: 스킬을 고르면 "미리보기"로 시뮬레이션 가능 (레벨별, 레벨이 높을수록 후반 적)',
+  ] },
   { v:'2.18.0', date:'2026-12-26', items:[
     '전자기장 피해 3배',
     '죽음의 저주 지속 피해: 레벨당 증가량 확대, 파멸의 손아귀 150',
@@ -4820,6 +4833,56 @@ function drawTitle() {
   button('버전 기록', W - 190, H - 56, 170, 40, () => { state = 'changelog'; clScroll = 0; }, '#475569');
 }
 
+// ---------- 도감 미리보기: 스킬 하나만 가진 채 레벨에 맞는 시점의 적과 싸우는 시뮬레이션 ----------
+const PV_SKIP = ['scroll', 'heart', 'magnet', 'dmgup', 'orestone'];          // 화면에 드러나는 효과가 없는 보조 스킬
+const PV_TIME = [0, 15, 60, 120, 190, 270, 380, 540];                           // 스킬 레벨별 시뮬레이션 시작 시각(초): 높을수록 후반 적
+const snapGame = () => ({ state, MAPID, P, items, enemies, gems, projs, pools, orbs, drones, ebullets, floaters, particles, minions, lasers, bolts, drillList, waves, arcs, hazards, allFoes, M2,
+  cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN, itemT, banner, bannerTxt, lvChoices, gameSpeed, touchStick, pauseRect, speedRect, huntRect });
+function restoreGame(o) {
+  ({ state, MAPID, P, items, enemies, gems, projs, pools, orbs, drones, ebullets, floaters, particles, minions, lasers, bolts, drillList, waves, arcs, hazards, allFoes, M2,
+    cam, time, kills, spawnT, bruteT, titanT, warlordT, colossusT, bossT, bossN, itemT, banner, bannerTxt, lvChoices, gameSpeed, touchStick, pauseRect, speedRect, huntRect } = o);
+}
+function openPreview(k, lv) {
+  PV = { k, lv, map:UPGRADES[k].map || (codexFrom === 'title' || !P ? 1 : MAPID), back:snapGame(), saveSnap:JSON.stringify(SAVE), mx:0, my:0, t:0 };
+  pvBegin(k, lv);
+}
+function pvBegin(k, lv) {                                    // 레벨 lv 의 스킬 하나만 가진 새 판
+  MAPID = PV.map; applyMapNames(MAPID);
+  start();
+  for (const q of WEAPON_KEYS) P.w[q] = 0;
+  P.w[k] = lv; P.level = 1 + 3*lv; P.need = 1e12; P.maxHp = P.hp = 1e9;
+  const T = PV_TIME[lv]; time = T;
+  bossN = 5; bossT = itemT = 1e9; spawnT = 0;
+  bruteT = Math.max(0, 60 - T); titanT = Math.max(0, 250 - T); warlordT = Math.max(0, 400 - T); colossusT = Math.max(0, 600 - T);   // 실제 판과 같은 출현 타이밍
+  gameSpeed = 1; touchStick = null; pauseRect = speedRect = huntRect = null;
+  PV.lv = lv; PV.mx = PV.my = 0; PV.t = 0;
+  for (let i = 0; i < 150; i++) { pvTick(1/30); update(1/30); }   // 5초 몸풀기: 적이 모여 있는 상태에서 시작
+  state = 'play';
+}
+function pvTick(dt) {
+  PV.t += dt;
+  P.hp = P.maxHp = 1e9; P.need = 1e12; bossT = itemT = 1e9; banner = 0;
+  if (PV.k === 'boots') { const d = [[1,0],[0,1],[-1,0],[0,-1]][Math.floor(PV.t / 1.2) % 4]; PV.mx = d[0]; PV.my = d[1]; }   // 신발은 움직여야 보임
+  if (PV.k === 'parasite' && PV.lv === 7 && P.huntT <= 0 && P.huntCd <= 0) toggleHunt();
+}
+function closePreview() {
+  const o = PV.back, sv = PV.saveSnap, lv = PV.lv; PV = null;
+  for (const q of Object.keys(SAVE)) delete SAVE[q];
+  Object.assign(SAVE, JSON.parse(sv));                       // 미리보기 중 얻은 골드 등은 되돌림
+  restoreGame(o); applyMapNames(MAPID); infoSel = lv;
+}
+function drawPreviewUI() {
+  const k = PV.k, u = UPGRADES[k], evo = PV.lv >= 7 && u.evo;
+  ctx.fillStyle = '#000b'; ctx.fillRect(0, 0, W, 96);
+  text('미리보기  ' + (evo ? u.evo.name + ' (MAX)' : u.name + '  Lv ' + PV.lv), W/2, 28, 22, evo ? '#ffd54a' : '#fff');
+  text('적 강도: ' + Math.floor(time / 60) + '분 ' + String(Math.floor(time % 60)).padStart(2, '0') + '초 시점  (레벨이 높을수록 후반 적)', W/2, 48, 13, '#9fb3c8');
+  const n = u.evo ? 7 : 6, gap = 6, bw = Math.min(70, (W - 24 - gap*(n - 1)) / n), x0 = W/2 - (bw*n + gap*(n - 1))/2;
+  for (let i = 1; i <= n; i++) button(u.evo && i === 7 ? '진화' : 'Lv' + i, x0 + (i - 1)*(bw + gap), 56, bw, 34, () => pvBegin(k, i), i === PV.lv ? '#e0932b' : '#3a4f73');
+  button('다시 시작', W/2 - 150, H - 56, 140, 40, () => pvBegin(k, PV.lv), '#2e9d6a');
+  button('닫기 [Esc]', W/2 + 10, H - 56, 140, 40, closePreview, '#a33');
+  text('플레이어는 무적이며 제자리에 서 있습니다' + (k === 'boots' ? ' (신발은 자동으로 돌아다님)' : ''), W/2, H - 70, 12, '#cfd8e6');
+}
+
 // ---------- 루프 ----------
 let last = performance.now();
 function loop(now) {
@@ -4837,8 +4900,9 @@ function loop(now) {
   else if (state === 'maps') drawMaps();
   else {
     // 배속: 같은 간격의 갱신을 여러 번 해서 모든 것이 똑같이 빨라짐 (레벨 업 등으로 멈추면 중단)
-    for (let i = 0; i < gameSpeed && state === 'play'; i++) update(dt);
-    drawWorld(); drawHUD();
+    if (PV) pvTick(dt);
+    for (let i = 0; i < (PV ? 1 : gameSpeed) && state === 'play'; i++) update(dt);
+    drawWorld(); if (PV) drawPreviewUI(); else drawHUD();
     if (state === 'levelup') drawLevelUp();
     if (state === 'over') drawOver();
     if (state === 'win') drawWin();
